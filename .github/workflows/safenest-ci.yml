@@ -138,7 +138,9 @@ jobs:
           echo $! > "$RUNNER_TEMP/demo-record.pid"
           sleep 2
       - name: Exercise consented Settings guard on emulator
-        timeout-minutes: 12
+        # The flow makes about 33 slow page swipes; on a busy runner each takes 17-21 s instead of about 12 s,
+        # which pushed a fully passing run past 12 minutes (all checks passed up to the cut-off on 7 Dec 2026).
+        timeout-minutes: 20
         run: ./gradlew :app:connectedLabDebugAndroidTest --console=plain
         working-directory: safenest/android
       - name: Capture emulator evidence
