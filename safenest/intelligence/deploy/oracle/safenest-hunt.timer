@@ -1,0 +1,10 @@
+[Unit]
+Description=Hunt for new gambling sites and publish the catalogue every day
+
+[Timer]
+OnCalendar=*-*-* 00:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

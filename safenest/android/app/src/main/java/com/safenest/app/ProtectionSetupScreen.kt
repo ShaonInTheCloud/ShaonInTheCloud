@@ -51,6 +51,7 @@ fun ProtectionSetupScreen(
     var guardConnected by remember { mutableStateOf(GuardPreferences.isServiceConnected()) }
     var unrestricted by remember { mutableStateOf(GuardPreferences.isBatteryUnrestricted(context)) }
     var blockVpns by remember { mutableStateOf(GuardPreferences.blocksVpnApps(context)) }
+    var shareFinds by remember { mutableStateOf(LearnedDirectory.sharesReports(context)) }
     var blockEncryptedDns by remember { mutableStateOf(GuardPreferences.blocksEncryptedDnsBypass(context)) }
     var selected by remember { mutableStateOf(GuardPreferences.getBlockedPackages(context)) }
     var health by remember { mutableStateOf(SafeNestVpnService.dnsHealth.get()) }
@@ -189,6 +190,18 @@ fun ProtectionSetupScreen(
             })
             Text(t("System Private DNS and a browser's Secure DNS are different. Browser settings can bypass DNS lists. Check both using normal and blocked test sites. On Android 9 this version cannot forward a strict Private DNS provider safely; review the diagnostic before continuing.", "সিস্টেমের Private DNS এবং ব্রাউজারের Secure DNS আলাদা। ব্রাউজারের সেটিংস DNS তালিকা এড়াতে পারে। সাধারণ ও ব্লক করা সাইট দিয়ে দুটিই পরীক্ষা করুন। Android 9-এ এই সংস্করণ নির্দিষ্ট Private DNS সেবা নিরাপদে ফরওয়ার্ড করতে পারে না; ত্রুটির তথ্য দেখুন।"), fontSize = 12.sp)
             OutlinedButton(onClick = { openSettings(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }) { Text(t("Open network settings", "নেটওয়ার্ক সেটিংস খুলুন")) }
+        }
+
+        SetupCard(t("Live detection", "লাইভ শনাক্তকরণ")) {
+            Text(t("SafeNest checks new websites and apps that are not on its list yet, on this phone and offline. It looks only at the name of a site or app, never at page content or your screen. Anything it is sure about is blocked and kept on this phone's list for good.", "SafeNest তালিকায় এখনো নেই এমন নতুন ওয়েবসাইট ও অ্যাপ এই ফোনেই, ইন্টারনেট ছাড়াই যাচাই করে। এটি শুধু সাইট বা অ্যাপের নাম দেখে, কখনো পেজের লেখা বা আপনার স্ক্রিন নয়। নিশ্চিত হলে সেটি ব্লক হয় এবং এই ফোনের তালিকায় স্থায়ীভাবে থাকে।"), fontSize = 12.sp)
+            Text(t("Found on this phone: ${LearnedDirectory.learnedDomains(context).size} websites, ${LearnedDirectory.learnedApps(context).size} apps", "এই ফোনে পাওয়া: ${LearnedDirectory.learnedDomains(context).size}টি ওয়েবসাইট, ${LearnedDirectory.learnedApps(context).size}টি অ্যাপ"), fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(t("Share new betting sites SafeNest finds", "SafeNest-এর খুঁজে পাওয়া নতুন বেটিং সাইট শেয়ার করুন"), modifier = Modifier.weight(1f), fontSize = 12.sp)
+                Switch(checked = shareFinds, onCheckedChange = { enabled ->
+                    LearnedDirectory.setShareReports(context, enabled); shareFinds = LearnedDirectory.sharesReports(context)
+                })
+            }
+            Text(t("When on, only the names the detector flags (for example jeetbuzz-bd.live, or an app's ID and name) are sent to the SafeNest team to check and add for every user. Your browsing history is never sent.", "চালু থাকলে শুধু শনাক্তকারী যে নামগুলো চিহ্নিত করে (যেমন jeetbuzz-bd.live, বা কোনো অ্যাপের ID ও নাম) সেগুলো SafeNest টিমের কাছে যাচাই করে সবার জন্য যোগ করতে পাঠানো হয়। আপনার ব্রাউজিং ইতিহাস কখনো পাঠানো হয় না।"), fontSize = 11.sp, color = SetupMuted)
         }
 
         SetupCard(t("Choose apps to block", "ব্লক করার অ্যাপ বাছুন")) {

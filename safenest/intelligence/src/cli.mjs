@@ -3,6 +3,8 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {normalize,aliasKey,makeSnapshot,signSnapshot} from './core.mjs';
 import {probe,safeGet} from './probe.mjs';
 import {regulatorCandidates} from './feeds.mjs';
+import {runHunt,certificateDomains,adDomains,pageLinks,candidateDomain} from './hunt.mjs';
+import {decodeModel} from '../../tools/detector/features.mjs';
 const db=createClient(process.env.SUPABASE_URL||'',process.env.SUPABASE_SERVICE_ROLE_KEY||'',{auth:{persistSession:false,autoRefreshToken:false}});
 const checked=async q=>{const {data,error}=await q;if(error)throw Error(error.message);return data;};
 async function all(table,select='*'){let rows=[];for(let from=0;;from+=500){const page=await checked(db.from(table).select(select).order('id').range(from,from+499));rows.push(...page);if(page.length<500)break;if(rows.length>100000)throw Error('Dataset exceeds publisher capacity');}return rows;}
@@ -42,4 +44,45 @@ if(command==='import'){
  const {payload,...record}=signed;await checked(db.from('blocklist_versions').insert({...record,domain_count:record.domains.length}));
  if(process.env.SAFENEST_OUTPUT_FILE)await writeFile(process.env.SAFENEST_OUTPUT_FILE,signed.envelope,{flag:'wx'});
  console.log('Published signed revision',snapshot.version,'with',snapshot.domains.length,'domains');
-}else{throw Error('Usage: node src/cli.mjs import <seed.json> | probe | publish');}
+}else if(command==='hunt'){
+ // Daily: collect candidates, check each (detector model + server-side page probe), promote clear cases.
+ const model=decodeModel(await readFile(new URL('../../android/app/src/main/assets/detector/web_model.bin',import.meta.url)));
+ const brandRows=await readFile(new URL('../../android/app/src/main/assets/blocked_apps/gambling_app_brands.txt',import.meta.url),'utf8');
+ const brands=[...new Set(brandRows.split('\n').map(l=>l.replace(/#.*/,'').trim().toLowerCase().replace(/[^a-z0-9]/g,'')).filter(b=>b.length>=4))];
+ const known=new Set((await all('gambling_domains','id,domain,active')).filter(r=>r.active).map(r=>r.domain));
+ const candidates=[];
+ // 1. Phone reports, most-reported first.
+ const reports=await checked(db.from('detection_reports').select('id,kind,value,report_count').eq('status','new').in('kind',['web','link']).order('report_count',{ascending:false}).limit(400));
+ for(const r of reports)candidates.push(r.kind==='web'?{domain:candidateDomain(r.value),source:'SafeNest phone detector',source_type:'detector',source_url:'https://'+r.value,report_id:r.id}:{link:r.value,source:'ad or post shared by a SafeNest user',source_type:'community',source_url:r.value.startsWith('https://')?r.value:'https://mysafenestbd.com/report',report_id:r.id});
+ // 2. New certificates for known brands (rotating through the brand list, 40 a day).
+ const day=Math.floor(Date.now()/86400000),since=Date.now()-3*86400000;
+ for(let i=0;i<Math.min(40,brands.length);i++){const brand=brands[(day*40+i)%brands.length];const url='https://crt.sh/?q=%25'+encodeURIComponent(brand)+'%25&output=json&exclude=expired';
+  try{const res=await safeGet(url,{maxBytes:6*1024*1024,timeout:30000});if(res.status!==200)continue;for(const d of certificateDomains(JSON.parse(res.text),[brand],since))candidates.push({domain:d,source:'Certificate Transparency (crt.sh)',source_type:'certificate',source_url:url});}catch(e){console.warn('crt.sh',brand,e.message);}}
+ // 3. Meta Ad Library (EU/UK-reached ads only; see hunt.mjs).
+ if(process.env.META_AD_LIBRARY_TOKEN){const countries=JSON.stringify((process.env.META_AD_COUNTRIES||'GB,DE,FR,IT,ES,NL,SE,FI,IE').split(','));
+  for(const term of (process.env.META_AD_TERMS||'casino bonus,cricket betting,online casino,sports betting,'+brands.slice(0,20).join(',')).split(',')){
+   const url='https://graph.facebook.com/v21.0/ads_archive?'+new URLSearchParams({search_terms:term.trim(),ad_reached_countries:countries,ad_active_status:'ACTIVE',fields:'ad_creative_link_captions,ad_creative_link_titles,page_name',limit:'100',access_token:process.env.META_AD_LIBRARY_TOKEN});
+   try{const res=await safeGet(url,{maxBytes:4*1024*1024,timeout:30000});if(res.status!==200)continue;for(const d of adDomains(JSON.parse(res.text).data))candidates.push({domain:d,source:'Meta Ad Library',source_type:'social',source_url:'https://www.facebook.com/ads/library/?q='+encodeURIComponent(term.trim())});}catch(e){console.warn('meta ads',term,e.message);}}}
+ // 4. Public Telegram channels promoters use.
+ for(const channel of (process.env.TELEGRAM_CHANNELS||'').split(',').map(c=>c.trim()).filter(c=>/^[A-Za-z0-9_]{5,32}$/.test(c))){const url='https://t.me/s/'+channel;
+  try{const res=await safeGet(url,{maxBytes:2*1024*1024,timeout:20000});if(res.status!==200)continue;for(const link of pageLinks(res.text))candidates.push({link,source:'Telegram channel '+channel,source_type:'social',source_url:url});}catch(e){console.warn('telegram',channel,e.message);}}
+ const brandObjects=(await all('gambling_brands','*,brand_aliases(alias)')).map(b=>({...b,aliases:b.brand_aliases.map(a=>a.alias)}));
+ const store={
+  existing:async domain=>checked(db.from('gambling_domains').select('id,confidence').eq('domain',domain).maybeSingle()),
+  candidate:async(domain,c,text,observation)=>{const n=normalize(domain);
+   await checked(db.from('gambling_domains').upsert({domain:n.domain,registrable_domain:n.registrable_domain,notes:'Hunter candidate; '+c.source},{onConflict:'domain',ignoreDuplicates:true}));
+   const row=await checked(db.from('gambling_domains').select('id').eq('domain',n.domain).single());
+   await checked(db.from('domain_sources').upsert({domain_id:row.id,source_name:c.source.slice(0,200),source_url:c.source_url,source_type:c.source_type,verified:false,evidence_summary:text.slice(0,2000)},{onConflict:'domain_id,source_url',ignoreDuplicates:true}));
+   const {chain,apk_hosts,...stored}=observation;stored.classification={...(stored.classification||{}),redirect_chain:chain||[],apk_hosts:apk_hosts||[]};
+   await checked(db.from('domain_observations').insert({...stored,domain_id:row.id,hostname:n.domain}));
+   return row.id;},
+  promote:async(id,domain,mirror,text)=>{const now=new Date().toISOString();
+   await checked(db.from('domain_sources').upsert({domain_id:id,source_name:'SafeNest hunter',source_url:'https://'+domain,source_type:'detector',verified:true,evidence_summary:text.slice(0,2000),last_checked:now},{onConflict:'domain_id,source_url'}));
+   await checked(db.from('gambling_domains').update({confidence:'HIGH',active:true,last_verified:now,domain_type:mirror?'mirror':'primary'}).eq('id',id).in('confidence',['REVIEW_REQUIRED','SUSPECTED']));},
+  markReport:async(id,status,result)=>checked(db.from('detection_reports').update({status,result}).eq('id',id)),
+ };
+ const summary=await runHunt({candidates,model,brands,known,store,limit:Number(process.env.HUNT_LIMIT||300),log:console.warn,
+  probe:domain=>probe(domain,brandObjects,known),
+  resolveLink:async url=>{let current=url;for(let i=0;i<5;i++){const res=await safeGet(current,{maxBytes:262144,timeout:10000});if(res.status>=300&&res.status<400&&res.location){current=new URL(res.location,current).href;continue;}break;}return new URL(current).hostname;}});
+ console.log(JSON.stringify({candidates:candidates.length,checked:summary.checked,promoted:summary.promoted.length,review:summary.review.length,rejected:summary.rejected.length,skipped:summary.skipped,failed:summary.failed,new_blocks:summary.promoted}));
+}else{throw Error('Usage: node src/cli.mjs import <seed.json> | discover | probe | hunt | publish');}

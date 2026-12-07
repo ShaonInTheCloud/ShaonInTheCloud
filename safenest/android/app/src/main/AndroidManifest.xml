@@ -44,6 +44,15 @@
         <intent><action android:name="android.intent.action.DIAL" /></intent>
     </queries>
     <application android:name=".SafeNestApplication" android:allowBackup="false" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
+        <!-- Share a gambling ad or post from Facebook, Telegram or a browser to SafeNest. -->
+        <activity android:name=".ReportLinkActivity" android:exported="true" android:label="@string/report_link_label"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -467,7 +467,7 @@ class SafeNestVpnService : VpnService() {
             return DnsPacketCodec.error(query, 2)
         }
         // Lists may change while a query is in flight; check the original and reachable alias chain.
-        if (RulesStore.isBlocked(this, query.hostname) || aliases.targets.any { RulesStore.isBlocked(this, it) }) {
+        if (RulesStore.isBlocked(this, query.hostname) || aliases.targets.any { RulesStore.isBlocked(this, it, detect = false) }) {
             noteBlocked(query.hostname)
             return DnsPacketCodec.error(query, 3)
         }

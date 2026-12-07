@@ -27,6 +27,7 @@ It works without root, without reading browsing history and without sending any 
 | --- | --- | --- |
 | **Website filter** | 541,485 gambling domains and their subdomains stop resolving | A local DNS-only VPN answers listed names with NXDOMAIN |
 | **New-mirror detection** | Brand-new mirror domains (`babu88a.com`, `jeetbuzz-bd.live`) are caught before any list has them | Brand + short-tail pattern rules |
+| **Live detection** | Gambling sites and apps no list has yet are caught on the phone, offline, and remembered for good; a daily server hunt (new certificates, shared Facebook ads, Telegram) adds confirmed ones for everyone | On-device trained model over names only, plus a server-side page check ([details](docs/live-detection.md)) |
 | **Bypass resistance** | Browser "Secure DNS", other VPN apps and raw-IP links do not get around the filter | Encrypted-DNS resolver names refused; listed IP ranges routed into the tunnel and dropped; VPN apps sent Home |
 | **App guard** | Gambling apps, and uninstalling SafeNest during the paid period, bounce to the home screen | Opt-in Accessibility service watching foreground package identity only |
 | **Signed updates** | New domains arrive without an app update, and a tampered list is rejected | P-256 signed catalogs with a pinned key and monotonic revision |

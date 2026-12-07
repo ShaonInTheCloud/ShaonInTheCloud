@@ -35,6 +35,9 @@ verify_jwt = true
 verify_jwt = true
 
 # Preserve the live function's own authorization model.
+[functions.detection-report]
+verify_jwt = false
+
 [functions.intelligence]
 verify_jwt = false
 

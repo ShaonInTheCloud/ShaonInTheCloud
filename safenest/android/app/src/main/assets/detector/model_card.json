@@ -1,0 +1,47 @@
+{
+  "revision": 1,
+  "trained_at": "2026-12-07",
+  "positives": {
+    "gambling_domains": 535513,
+    "sources": [
+      "data/safenest-gambling-domains.txt",
+      "data/blocklists/gpl3/gambling_hagezi_medium.txt",
+      "data/blocklists/sources/gambling_bangladesh_priority.txt",
+      "data/blocklists/sources/gambling_bangladesh_researched.txt",
+      "data/blocklists/sources/gambling_brand_families.txt",
+      "data/blocklists/sources/gambling_hosts_blocklistproject.txt",
+      "data/blocklists/sources/gambling_hosts_sinfonietta.txt",
+      "data/blocklists/sources/gambling_hosts_vn.txt",
+      "data/blocklists/sources/gambling_south_asia_researched.txt"
+    ]
+  },
+  "negatives": {
+    "source": "Chrome UX Report top 1M origins via github.com/zakird/crux-top-lists",
+    "domains": 707475
+  },
+  "never_block_count": 7738,
+  "evaluation": [
+    {
+      "model": "web",
+      "test_positives": 53079,
+      "test_negatives": 71093,
+      "block_threshold": 0.99,
+      "block_recall": 0.5522,
+      "block_false_positive_rate": 0.00049,
+      "review_threshold": 0.8293,
+      "review_recall": 0.8,
+      "review_false_positive_rate": 0.00999
+    },
+    {
+      "model": "app",
+      "test_positives": 43690,
+      "test_negatives": 68917,
+      "block_threshold": 0.9952,
+      "block_recall": 0.5336,
+      "block_false_positive_rate": 0.00049,
+      "review_threshold": 0.8739,
+      "review_recall": 0.7688,
+      "review_false_positive_rate": 0.01
+    }
+  ]
+}

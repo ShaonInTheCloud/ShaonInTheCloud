@@ -56,6 +56,9 @@ object BlockedAppCatalog {
             // A listed VPN browser is blocked even when the phone maker pre-installed it as a system app;
             // the essential exemption protects Settings, the launcher and the dialer, never a browser.
             if (it.isNotEmpty() && it != AppBlockRules.VPN_BROWSER && GuardPreferences.isEssentialPackage(context, pkg)) "" else it
+        }.ifEmpty {
+            // Not in the directory: let the live detector judge it, never for system, launcher or dialer apps.
+            if (GuardPreferences.isEssentialPackage(context, pkg)) "" else LiveDetector.appReason(context, pkg, label(context, pkg))
         }
         synchronized(decisions) { decisions[pkg] = decided }
         return decided
