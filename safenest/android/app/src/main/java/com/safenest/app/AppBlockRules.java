@@ -31,6 +31,11 @@ public final class AppBlockRules {
     public static final String GAMBLING_DOMAIN = "gambling_domain";
     public static final String GAMBLING_BRAND = "gambling_brand";
     public static final String GAMBLING_WORD = "gambling_word";
+    /** Apps that open a separate profile or clone space where SafeNest's VPN and guard do not run. */
+    public static final String PROFILE_TOOL = "profile_tool";
+    private static final Set<String> PROFILE_TOOLS = Set.of(
+        "com.samsung.knox.securefolder", "com.oasisfeng.island", "com.oasisfeng.island.fdroid", "net.typeblog.shelter",
+        "com.miui.securespace", "com.huawei.privatespace", "com.coloros.safesdkproxy.privatespace");
 
     private static final Set<String> WORDS = Set.of(
         "bet", "bets", "betting", "bettings", "casino", "casinos", "poker", "slots", "jackpot", "jackpots",
@@ -107,6 +112,7 @@ public final class AppBlockRules {
                                 Set<String> vpnBrowsers, Predicate<String> domainListed) {
         if (pkg == null || pkg.isEmpty()) return "";
         String id = pkg.toLowerCase(Locale.ROOT);
+        if (PROFILE_TOOLS.contains(id)) return PROFILE_TOOL;
         if (vpnBrowsers.contains(id)) return VPN_BROWSER;
         if (exactPackages.contains(id)) return GAMBLING_PACKAGE;
         for (String domain : packageDomains(id)) if (domainListed.test(domain)) return GAMBLING_DOMAIN;

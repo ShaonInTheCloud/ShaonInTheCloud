@@ -63,6 +63,29 @@ public final class SystemScreenGuard {
         return SETTINGS.contains(pkg) || INSTALLERS.contains(pkg) || "com.android.vending".equals(pkg) || VPN_DIALOGS.equals(pkg);
     }
     public static boolean isSettingsPackage(String pkg) { return SETTINGS.contains(pkg); }
+
+    /**
+     * Controls that open a space where SafeNest does not run: another user, guest mode, Xiaomi "Second space",
+     * Android's "Private space". Matched as whole labels on Settings pages only, so lists that merely link to
+     * those pages (System, Special features) stay usable; the page holding the control itself bounces Home.
+     */
+    private static final Set<String> USER_SPACE_CONTROLS = set(
+        "add guest", "add user", "add user or profile", "add user or guest", "switch to guest", "guest mode",
+        "allow multiple users", "use multiple users", "create second space", "turn on second space",
+        "go to second space", "set up private space", "অতিথি যোগ করুন", "ব্যবহারকারী যোগ করুন",
+        "একাধিক ব্যবহারকারীকে অনুমতি দিন", "দ্বিতীয় স্পেস তৈরি করুন");
+    public static boolean isUserSpaceScreen(String pkg, Collection<String> labels) {
+        if (!SETTINGS.contains(pkg) || labels == null) return false;
+        boolean privateSpacePage = false, setUp = false;
+        for (String raw : labels) {
+            if (raw == null) continue;
+            String t = raw.trim().toLowerCase(Locale.ROOT);
+            if (t.equals("private space")) privateSpacePage = true;
+            if (t.equals("set up")) { setUp = true; continue; }
+            if (USER_SPACE_CONTROLS.contains(t)) return true;
+        }
+        return privateSpacePage && setUp;
+    }
     public static boolean isPlayStore(String pkg) { return PLAY_STORE.equals(pkg); }
     private static final String PLAY_STORE = "com.android.vending";
     public static boolean isInstallerPackage(String pkg) { return INSTALLERS.contains(pkg); }

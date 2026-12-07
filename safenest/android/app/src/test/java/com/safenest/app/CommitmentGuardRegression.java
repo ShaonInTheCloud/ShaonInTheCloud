@@ -1,6 +1,7 @@
 package com.safenest.app;
 
 import java.util.List;
+import java.util.Set;
 
 /** Positive flows plus unrelated Settings/browser/installer negatives. No Android SDK required. */
 public final class CommitmentGuardRegression {
@@ -29,6 +30,16 @@ public final class CommitmentGuardRegression {
         check(!CommitmentRules.active(true, ends, CommitmentRules.effectiveNow(day, anchor, 500, high)), "released after exactly 7 days of uptime");
         check(SystemScreenGuard.blocksSafeNestControl("com.android.settings", List.of("SafeNest", "Disconnect this VPN?"), List.of("Cancel", "Disconnect"), false), "SafeNest disconnect dialog");
         check(SystemScreenGuard.blocksSafeNestControl("com.google.android.packageinstaller", List.of("SafeNest"), List.of("Uninstall"), false), "SafeNest uninstall");
+        // Other users, guest mode, Second space and Private space run without SafeNest.
+        check(SystemScreenGuard.isUserSpaceScreen("com.android.settings", List.of("Multiple users", "Allow multiple users", "Add user")), "Pixel multiple users page");
+        check(SystemScreenGuard.isUserSpaceScreen("com.android.settings", List.of("Users", "You (Owner)", "Add guest")), "Add guest");
+        check(SystemScreenGuard.isUserSpaceScreen("com.android.settings", List.of("Second space", "Create second space")), "Xiaomi Second space");
+        check(SystemScreenGuard.isUserSpaceScreen("com.android.settings", List.of("Private space", "Set up")), "Private space setup");
+        check(!SystemScreenGuard.isUserSpaceScreen("com.android.settings", List.of("System", "Multiple users", "Languages")), "System list linking to Users stays open");
+        check(!SystemScreenGuard.isUserSpaceScreen("com.android.settings", List.of("Wi-Fi", "Set up")), "an unrelated Set up button stays open");
+        check(!SystemScreenGuard.isUserSpaceScreen("com.example.notes", List.of("Add user")), "only Settings pages count");
+        check(AppBlockRules.reason("com.samsung.knox.securefolder", "Secure Folder", Set.of(), Set.of(), Set.of(), d -> false).equals(AppBlockRules.PROFILE_TOOL), "Secure Folder is a profile tool");
+        check(AppBlockRules.reason("net.typeblog.shelter", "Shelter", Set.of(), Set.of(), Set.of(), d -> false).equals(AppBlockRules.PROFILE_TOOL), "Shelter is a profile tool");
         // Google Play uninstalls by itself after its own dialog; that dialog bounces once SafeNest's store page was seen.
         check(SystemScreenGuard.blocksSafeNestControl("com.android.vending", List.of("Do you want to uninstall this app?"), List.of("Cancel", "Uninstall"), false, true), "Play Store uninstall dialog after SafeNest's page");
         check(SystemScreenGuard.blocksSafeNestControl("com.android.vending", List.of("SafeNest", "Uninstall SafeNest?"), List.of("Cancel", "Uninstall"), false), "Play Store uninstall dialog naming SafeNest");

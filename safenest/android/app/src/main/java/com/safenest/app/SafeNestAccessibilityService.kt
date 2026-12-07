@@ -368,6 +368,12 @@ class SafeNestAccessibilityService : AccessibilityService() {
                 hardExit(now, "vpn_consent", "SafeNest blocked another VPN from taking over the connection.")
                 return true
             }
+            // Another user, guest mode, Second space or Private space would run without SafeNest.
+            if (guardActive && SystemScreenGuard.isUserSpaceScreen(name, screen.labels)) {
+                cancelControlScan()
+                hardExit(now, "user_space", "SafeNest blocks guest mode and other users during your protection period.")
+                return true
+            }
             // SafeNest's own VPN page: open while Always-on is still off, so it can be switched
             // on. Once Always-on is SafeNest, the page itself goes Home before the switch (or
             // Forget VPN) can be touched, so it can be turned on but never off.
