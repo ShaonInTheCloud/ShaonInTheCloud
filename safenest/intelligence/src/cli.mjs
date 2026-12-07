@@ -3,7 +3,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {normalize,aliasKey,makeSnapshot,signSnapshot} from './core.mjs';
 import {probe,safeGet} from './probe.mjs';
 import {regulatorCandidates} from './feeds.mjs';
-import {runHunt,certificateDomains,adDomains,pageLinks,candidateDomain} from './hunt.mjs';
+import {runHunt,certificateDomains,adDomains,pageLinks,candidateDomain,localJudge} from './hunt.mjs';
 import {decodeModel} from '../../tools/detector/features.mjs';
 import {selectBlockIps,makeIpSnapshot} from './ips.mjs';
 const db=createClient(process.env.SUPABASE_URL||'',process.env.SUPABASE_SERVICE_ROLE_KEY||'',{auth:{persistSession:false,autoRefreshToken:false}});
@@ -92,8 +92,10 @@ if(command==='import'){
    await checked(db.from('gambling_domains').update({confidence:'HIGH',active:true,last_verified:now,domain_type:mirror?'mirror':'primary'}).eq('id',id).in('confidence',['REVIEW_REQUIRED','SUSPECTED']));},
   markReport:async(id,status,result)=>checked(db.from('detection_reports').update({status,result}).eq('id',id)),
  };
- const summary=await runHunt({candidates,model,brands,known,store,limit:Number(process.env.HUNT_LIMIT||300),log:console.warn,
+ // Optional local text model (LM Studio: http://localhost:1234/v1, Ollama: http://localhost:11434/v1) for borderline pages.
+ const judge=process.env.LOCAL_LLM_URL?localJudge({url:process.env.LOCAL_LLM_URL,model:process.env.LOCAL_LLM_MODEL||'local-model',apiKey:process.env.LOCAL_LLM_KEY||''}):null;
+ const summary=await runHunt({candidates,model,brands,known,store,judge,limit:Number(process.env.HUNT_LIMIT||300),log:console.warn,
   probe:domain=>probe(domain,brandObjects,known),
   resolveLink:async url=>{let current=url;for(let i=0;i<5;i++){const res=await safeGet(current,{maxBytes:262144,timeout:10000});if(res.status>=300&&res.status<400&&res.location){current=new URL(res.location,current).href;continue;}break;}return new URL(current).hostname;}});
- console.log(JSON.stringify({candidates:candidates.length,checked:summary.checked,promoted:summary.promoted.length,review:summary.review.length,rejected:summary.rejected.length,skipped:summary.skipped,failed:summary.failed,new_blocks:summary.promoted}));
+ console.log(JSON.stringify({candidates:candidates.length,checked:summary.checked,judged_by_local_model:summary.judged||0,promoted:summary.promoted.length,review:summary.review.length,rejected:summary.rejected.length,skipped:summary.skipped,failed:summary.failed,new_blocks:summary.promoted}));
 }else{throw Error('Usage: node src/cli.mjs import <seed.json> | discover | probe | hunt | publish');}

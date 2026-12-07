@@ -80,3 +80,36 @@ test('hunter-promoted domains with detector evidence reach the signed catalog', 
   assert.equal(eligible([row('SUSPECTED', 'detector')], now).length, 0);
   assert.equal(eligible([{...row('HIGH', 'detector'), sources: [{...row('HIGH', 'detector').sources[0], verified: false}]}], now).length, 0);
 });
+
+test('local text model only settles borderline pages and never sees its excerpt stored', async () => {
+  const {localJudge, runHunt: run} = await import('../src/hunt.mjs');
+  const replies = {a: 'Yes', b: '<think>hmm</think> no.', c: 'maybe'};
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    assert.equal(url, 'http://localhost:1234/v1/chat/completions');
+    assert.equal(body.temperature, 0);
+    const key = body.messages[1].content.match(/Domain: (\w)/)[1];
+    return {ok: true, json: async () => ({choices: [{message: {content: replies[key]}}]})};
+  };
+  const judge = localJudge({url: 'http://localhost:1234/v1/', fetchFn: fakeFetch});
+  assert.equal(await judge({domain: 'a.com', excerpt: 'x'}), 'yes');
+  assert.equal(await judge({domain: 'b.com', excerpt: 'x'}), 'no');
+  assert.equal(await judge({domain: 'c.com', excerpt: 'x'}), null);
+  assert.equal(await localJudge({url: 'http://x/v1', fetchFn: async () => { throw Error('down'); }})({domain: 'a', excerpt: ''}), null);
+
+  const stored = [], promoted = [];
+  const store = {existing: async () => null, candidate: async (d, c, t, obs) => { stored.push(obs); return d; },
+    promote: async (id, d) => promoted.push(d), markReport: async () => {}};
+  const m = {block: 0.99, review: 0.5};
+  const pages = {'one-signal-yes.xyz': [3], 'no-signal-yes.xyz': [], 'no-signal-no.xyz': []};
+  const opinions = {'one-signal-yes.xyz': 'yes', 'no-signal-yes.xyz': 'yes', 'no-signal-no.xyz': 'no'};
+  const summary = await run({model: {...model, ...m}, brands: [], known: new Set(), store,
+    candidates: Object.keys(pages).map(domain => ({domain, source: 's', source_type: 'certificate', source_url: 'https://crt.sh/'})),
+    probe: async d => ({dns_status: 'resolved', classification: {signal_groups: pages[d]}, page_excerpt: 'Bet now ' + d}),
+    judge: async ({domain}) => opinions[domain], resolveLink: async () => null});
+  const verdicts = Object.fromEntries([...summary.promoted.map(d => [d, 'promote']), ...summary.review.map(d => [d, 'review']), ...summary.rejected.map(d => [d, 'reject'])]);
+  assert.equal(verdicts['one-signal-yes.xyz'], 'promote', 'borderline page with gambling wording plus a yes is promoted');
+  assert.equal(verdicts['no-signal-no.xyz'], 'reject');
+  assert.notEqual(verdicts['no-signal-yes.xyz'], 'promote', 'a "yes" with no gambling wording never blocks');
+  assert.ok(stored.every(o => !('page_excerpt' in o)), 'excerpt is never stored');
+});

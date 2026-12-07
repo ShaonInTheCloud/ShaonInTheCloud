@@ -57,6 +57,8 @@ flowchart LR
 3. **Meta Ad Library API** (`META_AD_LIBRARY_TOKEN`): link captions of active gambling ads. **Limit:** Meta's API only returns commercial ads that reached the EU or UK, so it serves the Global edition. Bangladesh-only Facebook ads reach SafeNest through users sharing them (source 1). Scraping the Ad Library website would break Meta's terms, so SafeNest doesn't.
 4. **Public Telegram channels** (`TELEGRAM_CHANNELS`): promoters post the day's mirror links in channel previews (`t.me/s/<channel>`).
 
+**Optional local model.** Set `LOCAL_LLM_URL` (and `LOCAL_LLM_MODEL`) to an OpenAI-compatible server, such as Qwen in LM Studio or Ollama. Borderline pages then get a free yes/no second opinion. A "yes" promotes only with gambling wording present, and a "no" rejects only with none. To run the hunt on a Windows PC, see `intelligence/deploy/windows/README.md`.
+
 **Judging.** Each candidate is scored by the same web model, then `probe.mjs` opens the site on the server and looks for betting, casino, deposit/withdraw and bonus wording in English and Bangla, redirects and APK links.
 
 | Verdict | Rule |
