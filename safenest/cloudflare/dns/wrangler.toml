@@ -6,3 +6,7 @@ workers_dev = true
 routes = [
   { pattern = "dns.mysafenestbd.com", custom_domain = true }
 ]
+
+# DoH GET URLs carry the wire query, so keep request observability disabled.
+[observability]
+enabled = false

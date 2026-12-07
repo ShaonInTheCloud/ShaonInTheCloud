@@ -1,10 +1,11 @@
 # Live detection
 
-Gambling operators in Bangladesh open new mirror domains and APK builds every day, so no fixed list keeps up. SafeNest now catches what the list doesn't know yet, in two places.
+Gambling operators in Bangladesh open new mirror domains and APK builds every day, so no fixed list keeps up. SafeNest catches what the list doesn't know yet in three places.
 
 | Where | What it does | When |
 | --- | --- | --- |
-| **On the phone** (offline) | A small trained model scores every website and app that is **not** in the directory. Confident finds are blocked at once and saved to the phone's learned directory for good. | Live, on every DNS lookup and every app opened |
+| **On Android** (offline) | A small trained model scores every website and app that is **not** in the directory. Confident finds are blocked at once and saved to the phone's learned directory for good. | Live, on every DNS lookup and every app opened |
+| **On iPhone** (DNS profile) | The DoH filter scores unlisted domains and blocks confident matches. | Live, on DNS lookups through the profile |
 | **On the server** (daily) | The hunter collects new candidate sites, opens each one on the server, and promotes the clear cases into the signed catalogue. Every phone gets them on its next update. | Every day at 00:30 UTC |
 
 ```mermaid
@@ -47,6 +48,15 @@ flowchart LR
 
 **Sharing.** Setup → *Live detection* → *Share new betting sites SafeNest finds* (off by default). When on, the phone sends only flagged names and scores. Links a user shares from Facebook, Messenger, Telegram or a browser (*Share → Report betting ad*) are always sent, because sharing is the user's own choice.
 
+## iPhone DNS profile
+
+The Supabase and Cloudflare DNS-over-HTTPS endpoints use the Android web model and exclusions
+after their blocklists and mirror rules. The model scores only the query's registrable domain.
+It returns NXDOMAIN at the block threshold. Each running instance can issue up to 40 model
+blocks per UTC day. It retains only the day and count, so repeated model blocks use the budget
+too, and a fresh instance starts with a fresh budget. The filter keeps no learned directory or
+reports and does not log query names. Allowed queries still go to the upstream DNS resolver.
+
 ## The daily hunter
 
 `node intelligence/src/cli.mjs hunt`, run by `deploy/oracle/safenest-hunt.timer`, then `publish` signs the new catalogue.
@@ -85,6 +95,7 @@ New addresses take effect the next time the VPN starts (reboot, Always-on reconn
 curl -LO https://raw.githubusercontent.com/zakird/crux-top-lists/main/data/global/current.csv.gz
 node --max-old-space-size=6000 tools/detector/train.mjs --popular current.csv.gz --revision <N>
 node tools/detector/golden.mjs   # refresh the Java parity vectors
+node scripts/build-dns-detector.mjs   # refresh the DoH assets
 sh run-core-tests.sh              # DetectorRegression proves Java scores match the trainer
 ```
 

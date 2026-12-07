@@ -1,6 +1,6 @@
 // SafeNest DNS-over-HTTPS filter (RFC 8484). Portable: runs in Supabase Edge (Deno) and Cloudflare Workers.
-// Blocked names get a sinkhole answer (A 0.0.0.0 / AAAA ::, everything else an empty NOERROR);
-// every other query is forwarded unchanged to an upstream DoH resolver.
+// List matches get a sinkhole answer (A 0.0.0.0 / AAAA ::, everything else an empty NOERROR).
+// Live model blocks get NXDOMAIN. Allowed queries are forwarded unchanged to an upstream DoH resolver.
 // Privacy: queried names are never logged or stored.
 
 export const DNS_MESSAGE = 'application/dns-message';
@@ -134,16 +134,20 @@ export function parseQuery(bytes) {
   return {id: view.getUint16(0), flags, name: labels.join('.').toLowerCase(), type: view.getUint16(i), qclass: view.getUint16(i + 2), questionEnd: i + 4};
 }
 
-/** Builds the sinkhole reply for a parsed query. */
-export function blockedResponse(bytes, q) {
+/** Builds a local sinkhole or NXDOMAIN reply for a parsed query. */
+export function blockedResponse(bytes, q, {nxdomain = false} = {}) {
   const question = bytes.subarray(12, q.questionEnd);
-  const rdata = q.qclass === 1 && q.type === 1 ? new Uint8Array(4) : q.qclass === 1 && q.type === 28 ? new Uint8Array(16) : null;
+  let rdata = null;
+  if (!nxdomain && q.qclass === 1) {
+    if (q.type === 1) rdata = new Uint8Array(4);
+    if (q.type === 28) rdata = new Uint8Array(16);
+  }
   const answerLength = rdata ? 12 + rdata.length : 0;
   const out = new Uint8Array(12 + question.length + answerLength);
   const view = new DataView(out.buffer);
   view.setUint16(0, q.id);
-  // QR=1, opcode copied, AA=0, TC=0, RD copied, RA=1, RCODE=0 (NOERROR)
-  view.setUint16(2, 0x8000 | (q.flags & 0x7800) | (q.flags & 0x0100) | 0x0080);
+  // QR=1, opcode copied, AA=0, TC=0, RD copied, RA=1, RCODE=0 (sinkhole) or 3 (NXDOMAIN)
+  view.setUint16(2, 0x8000 | (q.flags & 0x7800) | (q.flags & 0x0100) | 0x0080 | (nxdomain ? 3 : 0));
   view.setUint16(4, 1);
   view.setUint16(6, rdata ? 1 : 0);
   out.set(question, 12);
@@ -172,6 +176,7 @@ const dnsReply = bytes => reply(bytes, 200, {'Content-Type': DNS_MESSAGE});
  * Handles one DoH request.
  * deps.blocklists(): Promise<Set<string>[]> — sets of blocked registrable names
  * deps.brands?: string[] — gambling brand names; a brand plus a short tail is blocked as a mirror
+ * deps.blocksDomain?: (name: string) => boolean — live detector for names missing from the lists
  * deps.fetch: fetch implementation for the upstream resolvers
  */
 export async function handleDoh(req, deps) {
@@ -193,6 +198,7 @@ export async function handleDoh(req, deps) {
 
   const sets = await deps.blocklists();
   if (matchBlocked(q.name, sets) || (deps.brands && mirrorOf(q.name, deps.brands))) return dnsReply(blockedResponse(bytes, q));
+  if (deps.blocksDomain?.(q.name)) return dnsReply(blockedResponse(bytes, q, {nxdomain: true}));
 
   for (const upstream of deps.upstreams ?? UPSTREAMS) {
     try {

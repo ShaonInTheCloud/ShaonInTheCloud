@@ -106,10 +106,18 @@ export function encodeModel(m) {
   return buf;
 }
 
-export function decodeModel(buf) {
-  if (buf.toString('ascii', 0, 4) !== 'SNDM' || buf.readUInt16BE(4) !== 1) throw new Error('not a SafeNest detector model');
-  const bits = buf.readUInt8(7);
-  if (bits < 10 || bits > 22 || buf.length !== 28 + (1 << bits)) throw new Error('bad model size');
-  return {kind: buf.readUInt8(6), bits, scale: buf.readFloatBE(8), bias: buf.readFloatBE(12), block: buf.readFloatBE(16),
-    review: buf.readFloatBE(20), revision: buf.readUInt32BE(24), weights: new Int8Array(buf.buffer.slice(buf.byteOffset + 28, buf.byteOffset + buf.length))};
+export function decodeModel(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.byteLength < 28 || view.getUint32(0) !== 0x534e444d || view.getUint16(4) !== 1) {
+    throw new Error('not a SafeNest detector model');
+  }
+  const kind = view.getUint8(6), bits = view.getUint8(7);
+  const scale = view.getFloat32(8), bias = view.getFloat32(12);
+  const block = view.getFloat32(16), review = view.getFloat32(20);
+  if ((kind !== 1 && kind !== 2) || bits < 10 || bits > 22 || bytes.length !== 28 + (1 << bits)
+      || !(scale > 0) || !(block > 0 && block < 1) || !(review > 0 && review <= block)) {
+    throw new Error('corrupt detector model');
+  }
+  return {kind, bits, scale, bias, block, review, revision: view.getUint32(24),
+    weights: new Int8Array(bytes.buffer.slice(bytes.byteOffset + 28, bytes.byteOffset + bytes.byteLength))};
 }

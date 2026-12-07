@@ -4,6 +4,7 @@
 // and common encrypted-DNS bypass endpoints. verify_jwt = false (config.toml): DNS clients send no JWT.
 import {createClient} from 'npm:@supabase/supabase-js@2.117.1';
 import {BYPASS_DOMAINS, handleDoh, loadCompressedList} from '../_shared/doh.mjs';
+import {blocksDomain} from '../_shared/dns-detector.mjs';
 import {BUNDLED_BRANDS, BUNDLED_GZIP_BASE64} from './domains.generated.mjs';
 import {IOS_PROFILE} from './profile.generated.mjs';
 
@@ -32,6 +33,7 @@ Deno.serve(req => new URL(req.url).searchParams.get('profile') === 'ios' && req.
       'Content-Disposition': 'attachment; filename="safenest-dns.mobileconfig"', 'Cache-Control': 'no-cache'}})
   : handleDoh(req, {
   fetch,
+  blocksDomain,
   brands: BUNDLED_BRANDS, // babu88a.com, jeetbuzz-bd.live: brand + short tail is blocked as a mirror
   blocklists: async () => { refreshPublished(); return [await bundled, published, bypass]; }, // refresh runs in the background
 }));
