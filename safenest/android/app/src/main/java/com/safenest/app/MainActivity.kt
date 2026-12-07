@@ -132,6 +132,8 @@ private fun SafeNestApp() {
     var showAdd by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var showActivationConfirm by remember { mutableStateOf(false) }
+    var showGuidedGuardConsent by remember { mutableStateOf(false) }
+    var guardReady by remember { mutableStateOf(GuardPreferences.isSelected(context) && GuardPreferences.isAccessibilityEnabled(context) && GuardPreferences.isServiceConnected()) }
     var showManagedConfirm by remember { mutableStateOf(false) }
     var isOwner by remember { mutableStateOf(ManagedProtection.isDeviceOwner(context)) }
     var managedActive by remember { mutableStateOf(ManagedProtection.isConfigured(context)) }
@@ -175,13 +177,13 @@ private fun SafeNestApp() {
             if (!ProtectionCommitment.begin(context)) {
                 page = if (LocalTestSession.enabled) "setup" else "account"
                 toast = if (LocalTestSession.enabled) s(language, "Complete Accessibility setup and retry the test.", "Accessibility সেটআপ শেষ করে আবার চেষ্টা করুন।")
-                    else s(language, "Verify paid access and complete app guard setup before activation.", "চালুর আগে পেইড মেয়াদ যাচাই ও অ্যাপ গার্ড সেটআপ সম্পূর্ণ করুন।")
+                    else s(language, "Verify paid access before activation.", "চালুর আগে পেইড মেয়াদ যাচাই করুন।")
                 return@rememberLauncherForActivityResult
             }
             val start = Intent(context, SafeNestVpnService::class.java).setAction(SafeNestVpnService.ACTION_START)
             try {
                 ContextCompat.startForegroundService(context, start)
-                page = "setup"
+                page = if (LocalTestSession.enabled) "setup" else "guided"
                 toast = s(language, "Starting DNS filter. Check its live status and test browsing.", "DNS ফিল্টার চালু হচ্ছে। অবস্থা দেখুন ও ব্রাউজিং পরীক্ষা করুন।")
             } catch (_: Exception) {
                 toast = s(language, "Android could not start the filter. Check setup and retry.", "Android ফিল্টার চালু করতে পারেনি। সেটআপ দেখে আবার চেষ্টা করুন।")
@@ -195,9 +197,8 @@ private fun SafeNestApp() {
         while (true) {
             if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 protectionOn = SafeNestVpnService.isRunning.get() && VpnService.prepare(context) == null
-                // Committed protection lost its VPN slot to another app: re-request it as soon as
-                // SafeNest is in front, once per visit, so a takeover is undone in one tap.
-                if (!protectionOn && ProtectionCommitment.isActive(context) && !restorePrompted) {
+                // Keep legacy test-session behavior. In production, restoring a VPN is explicit.
+                if (LocalTestSession.enabled && !protectionOn && ProtectionCommitment.isActive(context) && !restorePrompted) {
                     restorePrompted = true
                     val prepare = VpnService.prepare(context)
                     if (prepare != null) try { vpnPermission.launch(prepare) } catch (_: Exception) {}
@@ -210,6 +211,7 @@ private fun SafeNestApp() {
                 paidAccess = ProtectionCommitment.hasVerifiedAccess(context)
                 ProtectionCommitment.checkpoint(context)
                 dnsState = SafeNestVpnService.dnsHealth.get()
+                guardReady = GuardPreferences.isSelected(context) && GuardPreferences.isAccessibilityEnabled(context) && GuardPreferences.isServiceConnected()
                 lockdown = SafeNestVpnService.lockdownEnabled.get()
                 isOwner = ManagedProtection.isDeviceOwner(context)
                 managedActive = ManagedProtection.isConfigured(context)
@@ -269,17 +271,12 @@ private fun SafeNestApp() {
             toast = s(language, "First review the test guard, grant Accessibility, then return and start the test.", "আগে টেস্ট গার্ডে সম্মতি ও Accessibility অনুমতি দিন, তারপর ফিরে পরীক্ষা চালু করুন।")
             return
         }
-        if (!LocalTestSession.enabled && (!GuardPreferences.isSelected(context) || !GuardPreferences.isAccessibilityEnabled(context))) {
-            page = "setup"
-            toast = s(language, "Complete the app guard consent and Accessibility step first.", "আগে অ্যাপ গার্ডের সম্মতি ও Accessibility ধাপ শেষ করুন।")
-            return
-        }
         val prepare = VpnService.prepare(context)
         if (prepare == null) {
             if (!ProtectionCommitment.begin(context)) { page = if (LocalTestSession.enabled) "setup" else "account"; return }
             try {
                 ContextCompat.startForegroundService(context, Intent(context, SafeNestVpnService::class.java).setAction(SafeNestVpnService.ACTION_START))
-                page = "setup"
+                page = if (LocalTestSession.enabled) "setup" else "guided"
             } catch (_: Exception) {
                 toast = s(language, "Android could not start the filter. Check setup and retry.", "Android ফিল্টার চালু করতে পারেনি। সেটআপ দেখে আবার চেষ্টা করুন।")
             }
@@ -291,7 +288,8 @@ private fun SafeNestApp() {
         if (LocalTestSession.enabled && !GuardPreferences.isTestSetupReady(context)) {
             page = "setup"
             toast = s(language, "Review and enable the test guard first. Grant Accessibility, then return here.", "আগে টেস্ট গার্ডে সম্মতি দিন ও Accessibility চালু করুন, তারপর ফিরে আসুন।")
-        } else if (ProtectionCommitment.hasVerifiedAccess(context)) showActivationConfirm = true else page = "account"
+        } else if (LocalTestSession.enabled && ProtectionCommitment.hasVerifiedAccess(context)) showActivationConfirm = true
+        else if (ProtectionCommitment.hasVerifiedAccess(context)) page = "guided" else page = "account"
     }
 
     var metalMotion by remember { mutableStateOf(prefs.getBoolean("metal_motion", true)) }
@@ -345,15 +343,26 @@ private fun SafeNestApp() {
                     }
                 }
                 when(page) {
-                    "home" -> HomeScreen(language, protectionOn, paidAccess, dnsState, lockdown, checkins, onToggle={if(protectionOn)page="protect" else requestActivation()}, onReset={showReset=true}, onCheckin={showCheckin=true}, onProtect={page="protect"}, onRecover={page="recover"})
-                    "protect" -> ProtectionScreen(language, protectionOn, paidAccess, category, onToggle={if(protectionOn)page="setup" else requestActivation()}, onCategory={category=it;refreshRules()}, onAdd={newDomain="";showAdd=true}, onSetup={page="setup"},onCatalog={page="catalog"},onImport={if(!importing)importRules.launch(arrayOf("application/json","text/json"))})
+                    "home" -> HomeScreen(language, protectionOn, paidAccess, dnsState, lockdown, checkins, onToggle={if(protectionOn)page=if(LocalTestSession.enabled)"protect" else "guided" else requestActivation()}, onReset={showReset=true}, onCheckin={showCheckin=true}, onProtect={page="protect"}, onRecover={page="recover"})
+                    "protect" -> ProtectionScreen(language, protectionOn, paidAccess, category, onToggle={if(protectionOn)page=if(LocalTestSession.enabled)"setup" else "guided" else requestActivation()}, onCategory={category=it;refreshRules()}, onAdd={newDomain="";showAdd=true}, onSetup={page="setup"},onCatalog={page="catalog"},onImport={if(!importing)importRules.launch(arrayOf("application/json","text/json"))})
                     "account" -> if(LocalTestSession.enabled) TestLabScreen(language,
                         onStart={requestActivation()}, onSetup={page="setup"}, onRulesChanged={refreshRules()})
-                        else SubscriptionScreen(language, onVerified={paidAccess=true;page="setup"})
+                        else SubscriptionScreen(language, onVerified={paidAccess=true;page="guided"})
                     "catalog" -> CatalogScreen(language,onChanged={refreshRules()},onBack={page="protect";refreshRules()})
                     "recover" -> RecoveryScreen(language, onReset={showReset=true}, onCheckin={showCheckin=true}, checkins=checkins, onHelp={page="help"})
                     "help" -> HelpScreen(language, onBack={page="recover"})
                     "insights" -> InsightsScreen(language,checkins)
+                    "guided" -> GuidedProtectionScreen(
+                        lang = language, active = protectionOn, verified = paidAccess,
+                        dnsState = dnsState, lockdown = lockdown, guardReady = guardReady,
+                        onVerify = { page = "account" },
+                        onActivate = { showActivationConfirm = true },
+                        onReviewAppGuard = { showGuidedGuardConsent = true },
+                        onVpnSettings = {
+                            try { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+                            catch (_: Exception) { toast = t("Open Android Settings and search for VPN.", "Android সেটিংসে VPN খুঁজুন।") }
+                        }
+                    )
                     "setup" -> ProtectionSetupScreen(language,protectionOn,isOwner,managedActive,onStart={requestActivation()},onTestInternet={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://example.com")))}catch(_:Exception){toast=t("No browser is available.","ব্রাউজার পাওয়া যায়নি।")}},onVpnSettings={try{context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))}catch(_:Exception){toast=t("Open Android Settings, then search for VPN.","Android সেটিংস খুলে VPN খুঁজুন।")}},onManaged={showManagedConfirm=true},onBack={page="protect"})
                     else -> SettingsScreen(language,protectionOn,isOwner,managedActive,onLanguage={language=if(language=="en")"bn" else "en";prefs.edit().putString("language",language).apply()},onVpnSettings={try{context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))}catch(_:Exception){page="setup"}},onSetup={page="setup"},onManaged={if(isOwner)showManagedConfirm=true else page="setup"})
                 }
@@ -380,6 +389,21 @@ private fun SafeNestApp() {
         }},
         confirmButton={TextButton(onClick={showActivationConfirm=false;startProtection()}){Text(t("I agree — start protection","সম্মত — সুরক্ষা চালু করুন"))}},
         dismissButton={TextButton(onClick={showActivationConfirm=false}){Text(t("Not now","এখন নয়"))}}
+    )
+    if (showGuidedGuardConsent) AlertDialog(
+        onDismissRequest = { showGuidedGuardConsent = false },
+        title = { Text(t("Allow App Guard?", "অ্যাপ গার্ড অনুমোদন করবেন?")) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(appGuardDisclosure(language)) } },
+        confirmButton = { TextButton(onClick = {
+            showGuidedGuardConsent = false
+            if (ProtectionCommitment.hasVerifiedAccess(context)) {
+                GuardPreferences.setEnabled(context, true)
+                GuardPreferences.setBlockVpnApps(context, true)
+                try { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                catch (_: Exception) { toast = t("Open Android Settings and search for Accessibility.", "Android সেটিংসে Accessibility খুঁজুন।") }
+            }
+        }) { Text(t("I agree — open settings", "সম্মত — সেটিংস খুলুন")) } },
+        dismissButton = { TextButton(onClick = { showGuidedGuardConsent = false }) { Text(t("Not now", "এখন নয়")) } }
     )
     if (showAdd) AlertDialog(onDismissRequest={showAdd=false}, title={Text(t("Add a domain","ডোমেইন যোগ করুন"),fontWeight=FontWeight.Bold)}, text={Column { Text(t("Add a site to this device’s local list. Enter a domain such as example.com.","এই ডিভাইসের স্থানীয় তালিকায় সাইট যোগ করুন। example.com এর মতো ডোমেইন লিখুন।"),color=SoftText,fontSize=12.sp); Spacer(Modifier.height(12.dp)); OutlinedTextField(value=newDomain,onValueChange={newDomain=it},label={Text(t("Domain","ডোমেইন"))},singleLine=true) }}, confirmButton={TextButton(onClick={
         val normalized = RulesStore.normalize(newDomain)
@@ -411,13 +435,52 @@ private fun SafeNestApp() {
     AnimatedVisibility(visible=toast.isNotBlank(),modifier=Modifier.fillMaxWidth().padding(bottom=156.dp)) { Snackbar(modifier=Modifier.padding(horizontal=18.dp),action={TextButton(onClick={toast=""}){Text("OK",color=BarInk)}}){Text(toast)} }
 }
 
+@Composable
+private fun GuidedProtectionScreen(
+    lang: String, active: Boolean, verified: Boolean, dnsState: String, lockdown: Boolean, guardReady: Boolean,
+    onVerify: () -> Unit, onActivate: () -> Unit, onReviewAppGuard: () -> Unit, onVpnSettings: () -> Unit
+) {
+    val t = { en: String, bn: String -> s(lang, en, bn) }
+    val step = GuidedProtectionState.resolve(active, verified, dnsState, lockdown)
+    val (title, detail) = when (step) {
+        GuidedProtectionState.VERIFY -> t("Verify your subscription", "সাবস্ক্রিপশন যাচাই করুন") to
+            t("Sign in to verify your plan before setting up website filtering.", "ওয়েবসাইট ফিল্টার সেটআপের আগে সাইন ইন করে প্ল্যান যাচাই করুন।")
+        GuidedProtectionState.SETUP -> t("Set up website filtering", "ওয়েবসাইট ফিল্টার সেটআপ করুন") to
+            t("Review how SafeNest filters websites, then approve the VPN permission if Android asks.", "SafeNest কীভাবে ওয়েবসাইট ফিল্টার করে দেখুন, তারপর Android চাইলে VPN অনুমতি দিন।")
+        GuidedProtectionState.WAITING -> t("Filter running · waiting for a lookup", "ফিল্টার চলছে · DNS অনুরোধের অপেক্ষায়") to
+            t("Open a website to check your connection. The VPN icon alone doesn’t confirm that a site was blocked.", "সংযোগ পরীক্ষা করতে একটি ওয়েবসাইট খুলুন। শুধু VPN আইকন দেখে বোঝা যায় না যে কোনো সাইট ব্লক হয়েছে।")
+        GuidedProtectionState.ATTENTION -> t("Filtering needs attention", "ফিল্টার পরীক্ষা করুন") to
+            t("A DNS lookup failed. Check your connection and try browsing again.", "একটি DNS অনুরোধ ব্যর্থ হয়েছে। সংযোগ দেখে আবার ব্রাউজ করুন।")
+        GuidedProtectionState.LOCKDOWN -> t("Check Android VPN settings", "Android VPN সেটিংস দেখুন") to
+            t("This DNS-only filter does not support Android’s Block connections without VPN option.", "এই DNS ফিল্টার VPN ছাড়া সংযোগ বন্ধ করার Android বিকল্পটি সমর্থন করে না।")
+        GuidedProtectionState.RUNNING -> t("Website filter running", "ওয়েবসাইট ফিল্টার চলছে") to
+            t("A DNS lookup succeeded. This does not confirm that every browser or app is filtered.", "একটি DNS অনুরোধ সফল হয়েছে। সব ব্রাউজার বা অ্যাপ ফিল্টার হচ্ছে, তা এতে নিশ্চিত হয় না।")
+    }
+    GlossCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(detail, fontSize = 13.sp, color = Color.White)
+            when (step) {
+                GuidedProtectionState.VERIFY -> Button(onClick = onVerify) { Text(t("Verify access", "অ্যাক্সেস যাচাই করুন")) }
+                GuidedProtectionState.SETUP -> Button(onClick = onActivate) { Text(t("Continue setup", "সেটআপ চালিয়ে যান")) }
+                GuidedProtectionState.LOCKDOWN -> Button(onClick = onVpnSettings) { Text(t("Open Android VPN settings", "Android VPN সেটিংস খুলুন")) }
+                else -> Unit
+            }
+            if (active && verified) {
+                if (guardReady) Text(t("App Guard connected", "অ্যাপ গার্ড সংযুক্ত"), color = Color.White, fontSize = 12.sp)
+                else TextButton(onClick = onReviewAppGuard) { Text(t("Review App Guard permission", "অ্যাপ গার্ডের অনুমতি দেখুন"), color = Color.White) }
+            }
+        }
+    }
+}
+
 @Composable private fun HomeScreen(lang:String,active:Boolean,paid:Boolean,dnsState:String,lockdown:Boolean,checkins:Int,onToggle:()->Unit,onReset:()->Unit,onCheckin:()->Unit,onProtect:()->Unit,onRecover:()->Unit) {
     val t={en:String,bn:String->s(lang,en,bn)}
     Text(t("YOUR SAFENEST","আপনার SAFENEST"),fontSize=9.sp,letterSpacing=1.1.sp,color=SoftText,fontWeight=FontWeight.Bold)
     Text(t("A little space to breathe.","একটু স্বস্তির জায়গা।"),fontSize=29.sp,fontWeight=FontWeight.Bold,color=Ink,letterSpacing=(-1).sp,modifier=Modifier.padding(top=4.dp))
     Text(t("Small steps count. Showing up is one.","ছোট পদক্ষেপও গুরুত্বপূর্ণ। এখানে আসাই একটি পদক্ষেপ।"),fontSize=13.sp,color=SoftText,modifier=Modifier.padding(top=4.dp))
     Spacer(Modifier.height(3.dp))
-    Box(Modifier.fillMaxWidth(), contentAlignment=Alignment.Center) { NestOrb(active = active && dnsState != "failed" && !lockdown, size = 230.dp) }
+    Box(Modifier.fillMaxWidth(), contentAlignment=Alignment.Center) { NestOrb(active = active && dnsState == "ok" && !lockdown, size = 230.dp) }
     GlossCard(Modifier.fillMaxWidth()) { Column {
         Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.Shield,null,tint=Color(0xFFFFB7D4),modifier=Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(when { !active -> t("DNS FILTER IS OFF","DNS ফিল্টার বন্ধ"); lockdown -> t("CHECK VPN LOCKDOWN","VPN LOCKDOWN পরীক্ষা করুন"); dnsState == "failed" -> t("DNS NEEDS ATTENTION","DNS-এ সমস্যা আছে"); dnsState == "ok" -> t("DNS LOOKUP SUCCEEDED","DNS ঠিকানা পাওয়া গেছে"); else -> t("DNS AWAITING TEST","DNS পরীক্ষার অপেক্ষায়") },color=Color.White,fontSize=9.sp,letterSpacing=1.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Box(Modifier.size(8.dp).clip(CircleShape).background(if(active && dnsState=="ok" && !lockdown)Color(0xFF7DD1AA) else Color(0xFFFFC185))) }
         Spacer(Modifier.height(12.dp))

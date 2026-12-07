@@ -50,7 +50,6 @@ fun ProtectionSetupScreen(
     var accessEnabled by remember { mutableStateOf(GuardPreferences.isAccessibilityEnabled(context)) }
     var guardConnected by remember { mutableStateOf(GuardPreferences.isServiceConnected()) }
     var unrestricted by remember { mutableStateOf(GuardPreferences.isBatteryUnrestricted(context)) }
-    var blockVpns by remember { mutableStateOf(GuardPreferences.blocksVpnApps(context)) }
     var blockEncryptedDns by remember { mutableStateOf(GuardPreferences.blocksEncryptedDnsBypass(context)) }
     var selected by remember { mutableStateOf(GuardPreferences.getBlockedPackages(context)) }
     var health by remember { mutableStateOf(SafeNestVpnService.dnsHealth.get()) }
@@ -71,7 +70,6 @@ fun ProtectionSetupScreen(
     var confirmRemoval by remember { mutableStateOf(false) }
     var removed by remember { mutableStateOf(false) }
     var showConsent by remember { mutableStateOf(false) }
-    var enableVpnAfterConsent by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<AppChoice>>(emptyList()) }
     var loadingApps by remember { mutableStateOf(false) }
@@ -156,7 +154,7 @@ fun ProtectionSetupScreen(
                 else -> t("Enabled and connected", "চালু ও সংযুক্ত")
             })
             StatusLine(t("VPN app blocking", "VPN অ্যাপ ব্লক"), when {
-                !blockVpns -> t("Not selected", "নির্বাচিত নয়")
+                !GuardPreferences.blocksVpnApps(context) -> t("Not selected", "নির্বাচিত নয়")
                 !guardEnabled || !accessEnabled || !guardConnected -> t("Selected; app guard is not connected", "নির্বাচিত; অ্যাপ গার্ড সংযুক্ত নয়")
                 else -> t("Active for visible detected apps", "দৃশ্যমান শনাক্ত অ্যাপে সক্রিয়")
             })
@@ -193,13 +191,7 @@ fun ProtectionSetupScreen(
 
         SetupCard(t("Choose apps to block", "ব্লক করার অ্যাপ বাছুন")) {
             Text(t("Ten known gambling package IDs are included automatically while app guard is enabled, including Krikya and Baji. Other APK versions may use different IDs. These automatic entries cannot be removed individually.", "অ্যাপ গার্ড চালু থাকলে Krikya ও Baji-সহ দশটি পরিচিত জুয়ার প্যাকেজ স্বয়ংক্রিয়ভাবে ব্লক হবে। অন্য APK সংস্করণের ID আলাদা হতে পারে। স্বয়ংক্রিয় তালিকার এন্ট্রি আলাদাভাবে সরানো যায় না।"), fontSize = 12.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(t("Block detected VPN apps", "শনাক্ত VPN অ্যাপ ব্লক করুন"), modifier = Modifier.weight(1f), fontSize = 12.sp)
-                Switch(checked = blockVpns, enabled = ProtectionCommitment.hasVerifiedAccess(context) && !ProtectionCommitment.isActive(context) && !managedActive, onCheckedChange = { enabled ->
-                    if (enabled) { enableVpnAfterConsent = true; showConsent = true }
-                    else { GuardPreferences.setBlockVpnApps(context, false); blockVpns = false }
-                })
-            }
+            Text(t("App Guard includes detected VPN apps when you approve it.", "অ্যাপ গার্ড অনুমোদন করলে শনাক্ত VPN অ্যাপও এর অন্তর্ভুক্ত হয়।"), fontSize = 11.sp, color = SetupMuted)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(t("Block encrypted-DNS bypass names", "এনক্রিপ্টেড DNS এড়ানোর নাম ব্লক করুন"), modifier = Modifier.weight(1f), fontSize = 12.sp)
                 Switch(checked = blockEncryptedDns, enabled = ProtectionCommitment.hasVerifiedAccess(context) && !ProtectionCommitment.isActive(context) && !managedActive, onCheckedChange = { enabled ->
@@ -302,7 +294,7 @@ fun ProtectionSetupScreen(
     if (showEnrollment) DeviceOwnerSetupDialog(language, onDismiss = { showEnrollment = false })
 
     if (showConsent) AlertDialog(
-        onDismissRequest = { showConsent = false; enableVpnAfterConsent = false },
+        onDismissRequest = { showConsent = false },
         title = { Text(t("Allow SafeNest app guard?", "SafeNest অ্যাপ গার্ড অনুমোদন করবেন?")) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(appGuardDisclosure(language))
@@ -313,16 +305,12 @@ fun ProtectionSetupScreen(
         confirmButton = { TextButton(onClick = {
             GuardPreferences.setEnabled(context, true)
             if (LocalTestSession.enabled) GuardPreferences.consentToTestControls(context)
-            if (enableVpnAfterConsent) {
-                GuardPreferences.setBlockVpnApps(context, true)
-                blockVpns = true
-            }
-            enableVpnAfterConsent = false
+            GuardPreferences.setBlockVpnApps(context, true)
             guardEnabled = true
             showConsent = false
             openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }) { Text(t("I agree — open settings", "সম্মত — সেটিংস খুলুন")) } },
-        dismissButton = { TextButton(onClick = { showConsent = false; enableVpnAfterConsent = false }) { Text(t("Not now", "এখন নয়")) } }
+        dismissButton = { TextButton(onClick = { showConsent = false }) { Text(t("Not now", "এখন নয়")) } }
     )
 
     if (showPicker) AppPickerDialog(language, apps, loadingApps, selected, onAdd = { pkg ->
