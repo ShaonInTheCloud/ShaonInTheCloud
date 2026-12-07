@@ -33,7 +33,7 @@ jobs:
       - run: npm test
       - run: node --test supabase/functions/protection-access/test/*.test.mjs
       - name: Live detection hunter and catalogue rules
-        run: npm ci --prefix intelligence && node --test intelligence/test/hunt.test.mjs intelligence/test/core.test.mjs
+        run: npm ci --prefix intelligence && node --test intelligence/test/hunt.test.mjs intelligence/test/core.test.mjs intelligence/test/ips.test.mjs
       - run: npm run build
         env:
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_jt2VeNCAATz3iEiebx2Kog_ZiZVL7Vl

@@ -64,3 +64,21 @@ begin
 end $$;
 revoke all on function public.record_detection_reports(jsonb) from public, anon, authenticated;
 grant execute on function public.record_detection_reports(jsonb) to service_role;
+
+-- Signed IP list releases: single server addresses that host several confirmed gambling domains (see intelligence/src/ips.mjs).
+create table public.ip_blocklist_versions (
+  id uuid primary key default gen_random_uuid(),
+  version bigint unique not null check (version > 0),
+  generated_at timestamptz not null,
+  expires_at timestamptz not null check (expires_at > generated_at),
+  ip_count integer not null check (ip_count between 0 and 3000),
+  checksum text not null check (checksum ~ '^[0-9a-f]{64}$'),
+  ips jsonb not null check (jsonb_typeof(ips) = 'array'),
+  envelope text not null check (length(envelope) < 1000000),
+  public_key text not null);
+alter table public.ip_blocklist_versions enable row level security;
+revoke all on public.ip_blocklist_versions from anon, authenticated;
+grant all on public.ip_blocklist_versions to service_role;
+grant select on public.ip_blocklist_versions to authenticated;
+create policy admin_read on public.ip_blocklist_versions for select to authenticated
+  using ((select auth.jwt()->'app_metadata'->>'safenest_admin') = 'true');

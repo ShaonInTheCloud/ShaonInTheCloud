@@ -5,6 +5,7 @@ import {probe,safeGet} from './probe.mjs';
 import {regulatorCandidates} from './feeds.mjs';
 import {runHunt,certificateDomains,adDomains,pageLinks,candidateDomain} from './hunt.mjs';
 import {decodeModel} from '../../tools/detector/features.mjs';
+import {selectBlockIps,makeIpSnapshot} from './ips.mjs';
 const db=createClient(process.env.SUPABASE_URL||'',process.env.SUPABASE_SERVICE_ROLE_KEY||'',{auth:{persistSession:false,autoRefreshToken:false}});
 const checked=async q=>{const {data,error}=await q;if(error)throw Error(error.message);return data;};
 async function all(table,select='*'){let rows=[];for(let from=0;;from+=500){const page=await checked(db.from(table).select(select).order('id').range(from,from+499));rows.push(...page);if(page.length<500)break;if(rows.length>100000)throw Error('Dataset exceeds publisher capacity');}return rows;}
@@ -44,6 +45,16 @@ if(command==='import'){
  const {payload,...record}=signed;await checked(db.from('blocklist_versions').insert({...record,domain_count:record.domains.length}));
  if(process.env.SAFENEST_OUTPUT_FILE)await writeFile(process.env.SAFENEST_OUTPUT_FILE,signed.envelope,{flag:'wx'});
  console.log('Published signed revision',snapshot.version,'with',snapshot.domains.length,'domains');
+ // Signed IP list from the last 30 days of probes of the domains just published.
+ const published=new Set(snapshot.domains.map(d=>d.domain)),since=new Date(Date.now()-30*86400000).toISOString();
+ const observations=[];for(let from=0;;from+=1000){const page=await checked(db.from('domain_observations').select('hostname,resolved_ips').gte('observed_at',since).order('id').range(from,from+999));observations.push(...page.filter(o=>published.has(o.hostname)).map(o=>({domain:o.hostname,resolved_ips:o.resolved_ips})));if(page.length<1000||from>200000)break;}
+ const exclusions=(await readFile(new URL('../../data/blocklists/ip-exclusions.txt',import.meta.url),'utf8')).split('\n');
+ const chosen=selectBlockIps(observations,{exclusions});
+ const lastIps=await checked(db.from('ip_blocklist_versions').select('version,ip_count').order('version',{ascending:false}).limit(1));
+ if(lastIps[0]&&chosen.length<lastIps[0].ip_count*0.5)console.warn('IP list shrank by more than half; review before trusting it');
+ const ipSnapshot=makeIpSnapshot(chosen,Number(lastIps[0]?.version||0)+1);const ipSigned=signSnapshot(ipSnapshot,pem);
+ await checked(db.from('ip_blocklist_versions').insert({version:ipSnapshot.version,generated_at:ipSnapshot.generated_at,expires_at:ipSnapshot.expires_at,ip_count:ipSnapshot.ips.length,checksum:ipSnapshot.checksum,ips:chosen,envelope:ipSigned.envelope,public_key:ipSigned.public_key}));
+ console.log('Published signed IP list',ipSnapshot.version,'with',ipSnapshot.ips.length,'addresses');
 }else if(command==='hunt'){
  // Daily: collect candidates, check each (detector model + server-side page probe), promote clear cases.
  const model=decodeModel(await readFile(new URL('../../android/app/src/main/assets/detector/web_model.bin',import.meta.url)));

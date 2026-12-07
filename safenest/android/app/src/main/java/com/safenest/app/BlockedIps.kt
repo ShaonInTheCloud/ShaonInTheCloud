@@ -17,7 +17,12 @@ object BlockedIps {
                         .map { Range(InetAddress.getByAddress(it[0] as ByteArray), it[1] as Int) }
                         .take(2000).toList()
                 }
-            } catch (_: Exception) { emptyList<Range>() }.also { ranges = it }
+            } catch (_: Exception) { emptyList<Range>() }
+                // Plus the signed list of servers hosting several confirmed gambling sites (daily hunter).
+                .plus(IpCatalogStore.ranges(context)).distinct().also { ranges = it }
         }
     }
+
+    /** A newer signed IP list was installed; the next VPN start routes it. */
+    fun invalidate() { ranges = null }
 }

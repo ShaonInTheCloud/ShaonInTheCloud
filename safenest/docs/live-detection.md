@@ -67,6 +67,18 @@ flowchart LR
 
 Nothing is ever promoted on the name alone, and a domain a person already marked (CONFIRMED, FALSE_POSITIVE, DEAD…) is never touched. Promoted domains carry a verified `detector` source with the evidence, which `eligible()` accepts for HIGH entries.
 
+## Blocking gambling servers by address
+
+Mirrors are often parked on the same servers, so the daily `publish` also signs an **IP list**. It holds the addresses that at least 3 different active gambling domains resolved to in the last 30 days of probes (`intelligence/src/ips.mjs`). Phones fetch it next to the catalogue (`.../intelligence/ips`), verify it with the same pinned key (`CatalogVerifier.verifyIpList`, a separate `SAFENEST-IPS/1` header so a domain catalogue can never pass as an IP list), and route those addresses into the tunnel, where traffic is dropped. A new mirror on a known server is blocked even when it is opened by a link, an app or a raw address.
+
+Because blocking an address blocks every site on it:
+- only single public addresses are allowed, never ranges (rejected on the phone too);
+- shared CDN and proxy networks (Cloudflare, Fastly, Akamai, Google, CloudFront, Azure Front Door, DDoS-Guard, Sucuri) are never chosen;
+- `data/blocklists/ip-exclusions.txt` takes any address an ordinary site turns out to share;
+- the list is capped at 3,000 addresses and expires after 30 days unless re-published.
+
+New addresses take effect the next time the VPN starts (reboot, Always-on reconnect or app update).
+
 ## Retraining the model
 
 ```sh

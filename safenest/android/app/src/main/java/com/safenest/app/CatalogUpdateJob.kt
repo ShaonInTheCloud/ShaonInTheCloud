@@ -17,6 +17,7 @@ class CatalogUpdateJob : JobService() {
         val run = generation.incrementAndGet()
         worker.execute {
             val status = CatalogStore.refresh(applicationContext)
+            runCatching { IpCatalogStore.refresh(applicationContext) }
             runCatching { LiveDetector.uploadReports(applicationContext) }
             if (generation.get() == run) jobFinished(params, status.lastError != null)
         }
