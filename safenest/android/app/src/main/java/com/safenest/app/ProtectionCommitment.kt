@@ -74,9 +74,11 @@ object ProtectionCommitment {
     @Synchronized fun begin(c: Context): Boolean {
         if (LocalTestSession.enabled) return LocalTestSession.begin(c)
         if (isActive(c)) return true
-        if (!hasVerifiedAccess(c) || !GuardPreferences.isAccessibilityEnabled(c) || !GuardPreferences.isSelected(c)) return false
+        if (!hasVerifiedAccess(c)) return false
         check(prefs(c).edit().putBoolean("committed", true).commit())
-        GuardPreferences.commitVpnBlocking(c)
+        if (GuardPreferences.isSelected(c) && GuardPreferences.isAccessibilityEnabled(c)) {
+            GuardPreferences.commitVpnBlocking(c)
+        }
         schedule(c)
         return true
     }
