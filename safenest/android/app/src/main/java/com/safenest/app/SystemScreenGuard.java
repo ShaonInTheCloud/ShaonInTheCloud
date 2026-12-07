@@ -63,6 +63,8 @@ public final class SystemScreenGuard {
         return SETTINGS.contains(pkg) || INSTALLERS.contains(pkg) || "com.android.vending".equals(pkg) || VPN_DIALOGS.equals(pkg);
     }
     public static boolean isSettingsPackage(String pkg) { return SETTINGS.contains(pkg); }
+    public static boolean isPlayStore(String pkg) { return PLAY_STORE.equals(pkg); }
+    private static final String PLAY_STORE = "com.android.vending";
     public static boolean isInstallerPackage(String pkg) { return INSTALLERS.contains(pkg); }
 
     /** Any label naming SafeNest (consumer, lab or owner-lab build). */
@@ -112,8 +114,8 @@ public final class SystemScreenGuard {
      * page was on screen moments ago.
      */
     public static String confirmationReason(String pkg, Collection<String> labels, Collection<String> actions, boolean recentlyOnOwnPage) {
-        boolean settings = SETTINGS.contains(pkg), installer = INSTALLERS.contains(pkg);
-        if (!settings && !installer) return "";
+        boolean settings = SETTINGS.contains(pkg), installer = INSTALLERS.contains(pkg), store = PLAY_STORE.equals(pkg);
+        if (!settings && !installer && !store) return "";
         Set<String> text = new HashSet<>();
         labels.stream().map(SystemScreenGuard::normalize).forEach(text::add);
         Set<String> buttons = new HashSet<>();
@@ -125,6 +127,13 @@ public final class SystemScreenGuard {
         boolean own = text.stream().anyMatch(SystemScreenGuard::isSafeNestIdentity) || recentlyOnOwnPage || disableService;
         if (!own) return "";
         boolean confirm = buttons.stream().anyMatch(CONFIRM_BUTTONS::contains);
+        if (store) {
+            // Google Play removes apps itself after its own "Uninstall?" dialog, without the system installer.
+            // Only that dialog counts: SafeNest's store page (Open / Update) stays usable so updates still work.
+            boolean uninstallButton = buttons.contains("uninstall") || buttons.contains("আনইনস্টল") || buttons.contains("poista asennus");
+            boolean question = text.stream().anyMatch(t -> t.contains("uninstall") && t.endsWith("?") || t.contains("আনইনস্টল করবেন"));
+            return uninstallButton && (question || buttons.contains("cancel") || buttons.contains("বাতিল")) ? "store_uninstall_confirm" : "";
+        }
         if (installer) {
             // Uninstall confirmation: app name plus OK/Uninstall. (Play Store and the installer's
             // install screens never carry our identity, so they are unaffected.)
@@ -159,7 +168,7 @@ public final class SystemScreenGuard {
     }
     public static boolean blocksSafeNestControl(String pkg, Collection<String> labels,
                                                 Collection<String> actions, boolean checkedToggle, boolean recentlyOnOwnPage) {
-        if (!SETTINGS.contains(pkg) && !INSTALLERS.contains(pkg)) return false;
+        if (!SETTINGS.contains(pkg) && !INSTALLERS.contains(pkg) && !PLAY_STORE.equals(pkg)) return false;
         boolean ownToggle = checkedToggle && labels.stream().map(SystemScreenGuard::normalize).anyMatch(s ->
             s.equals("use safenest") || s.equals("use safenest app guard"));
         return ownToggle || !confirmationReason(pkg, labels, actions, recentlyOnOwnPage).isEmpty();

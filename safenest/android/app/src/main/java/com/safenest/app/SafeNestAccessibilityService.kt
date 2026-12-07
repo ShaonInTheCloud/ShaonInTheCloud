@@ -358,8 +358,8 @@ class SafeNestAccessibilityService : AccessibilityService() {
             val guardActive = BuildConfig.ALLOW_SYSTEM_GUARD || testControls
             qa("inspect pkg=$name title=$windowTitle own=${SystemScreenGuard.hasOwnIdentity(screen.labels)} vpnDetail=${SystemScreenGuard.isOwnVpnDetail(name, screen.labels)} labels=${screen.labels.size}")
             if (SystemScreenGuard.isForeignDetailPage(name, screen.labels, screen.detailTitles)) lastOwnPageAt = 0L
-            else if ((SystemScreenGuard.isSettingsPackage(name) || SystemScreenGuard.isInstallerPackage(name)) &&
-                SystemScreenGuard.hasOwnIdentity(screen.labels)) lastOwnPageAt = now
+            else if ((SystemScreenGuard.isSettingsPackage(name) || SystemScreenGuard.isInstallerPackage(name) ||
+                    SystemScreenGuard.isPlayStore(name)) && SystemScreenGuard.hasOwnIdentity(screen.labels)) lastOwnPageAt = now
             // Another VPN can only start after Android's "Connection request" prompt. Refusing
             // that prompt for every app except SafeNest closes the simplest bypass.
             if (guardActive && GuardPreferences.blocksVpnApps(this) &&

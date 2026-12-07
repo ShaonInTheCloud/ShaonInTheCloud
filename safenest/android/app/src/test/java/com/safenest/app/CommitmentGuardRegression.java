@@ -29,6 +29,12 @@ public final class CommitmentGuardRegression {
         check(!CommitmentRules.active(true, ends, CommitmentRules.effectiveNow(day, anchor, 500, high)), "released after exactly 7 days of uptime");
         check(SystemScreenGuard.blocksSafeNestControl("com.android.settings", List.of("SafeNest", "Disconnect this VPN?"), List.of("Cancel", "Disconnect"), false), "SafeNest disconnect dialog");
         check(SystemScreenGuard.blocksSafeNestControl("com.google.android.packageinstaller", List.of("SafeNest"), List.of("Uninstall"), false), "SafeNest uninstall");
+        // Google Play uninstalls by itself after its own dialog; that dialog bounces once SafeNest's store page was seen.
+        check(SystemScreenGuard.blocksSafeNestControl("com.android.vending", List.of("Do you want to uninstall this app?"), List.of("Cancel", "Uninstall"), false, true), "Play Store uninstall dialog after SafeNest's page");
+        check(SystemScreenGuard.blocksSafeNestControl("com.android.vending", List.of("SafeNest", "Uninstall SafeNest?"), List.of("Cancel", "Uninstall"), false), "Play Store uninstall dialog naming SafeNest");
+        check(!SystemScreenGuard.blocksSafeNestControl("com.android.vending", List.of("SafeNest", "Gambling blocker"), List.of("Update", "Open"), false, true), "SafeNest's store page stays usable for updates");
+        check(!SystemScreenGuard.blocksSafeNestControl("com.android.vending", List.of("Do you want to uninstall this app?"), List.of("Cancel", "Uninstall"), false, false), "another app's Play uninstall stays usable");
+        check(!SystemScreenGuard.blocksSafeNestControl("com.android.vending", List.of("SafeNest"), List.of("Install"), false), "Play install button is not an uninstall");
         check(SystemScreenGuard.blocksSafeNestControl("com.android.settings", List.of("SafeNest", "Use SafeNest"), List.of(), true), "own accessibility toggle");
         // Android's confirmation after the Accessibility switch is flipped off; the switch page itself is unreadable on 14+.
         check(SystemScreenGuard.blocksSafeNestControl("com.android.settings", List.of("Stop SafeNest app guard?", "Stopping SafeNest app guard will turn off its features."), List.of("Cancel", "Stop"), false), "Stop service? dialog bounces without the app name as a label");
