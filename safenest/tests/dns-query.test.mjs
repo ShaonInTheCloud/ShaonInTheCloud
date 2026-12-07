@@ -4,6 +4,9 @@ import {readFileSync} from 'node:fs';
 import {BYPASS_DOMAINS, SortedDomainList, blockedResponse, handleDoh, loadCompressedList, matchBlocked, parseQuery} from '../supabase/functions/_shared/doh.mjs';
 import {BUNDLED_COUNT, BUNDLED_GZIP_BASE64} from '../supabase/functions/dns-query/domains.generated.mjs';
 import {profileXml, DEFAULT_SERVER} from '../scripts/build-ios-dns-profile.mjs';
+import {createDomainDetector} from '../supabase/functions/_shared/dns-detector.mjs';
+import {NEVER_BLOCK, WEB_MODEL_BASE64} from '../supabase/functions/_shared/dns-detector.generated.mjs';
+import {encodeModel} from '../tools/detector/features.mjs';
 
 function query(name, type = 1, id = 0x1234) {
   const labels = name.split('.').flatMap(l => [l.length, ...Buffer.from(l)]);
@@ -137,4 +140,61 @@ test('brand mirrors: babu88a.com and friends are blocked, ordinary names are not
     assert.equal(mirrorOf(h, brands) != null, true, h);
   for (const h of ['bajirao.com', 'alibaba.com', 'google.com', 'bet365sports.com', 'velkia.fi', '1winner.com', 'wikipedia.org', 'prothomalo.com'])
     assert.equal(mirrorOf(h, brands), null, h);
+});
+
+test('DNS detector assets match the Android model and exemptions', () => {
+  const assets = new URL('../android/app/src/main/assets/detector/', import.meta.url);
+  assert.deepEqual(Buffer.from(WEB_MODEL_BASE64, 'base64'), readFileSync(new URL('web_model.bin', assets)));
+  assert.equal(NEVER_BLOCK, readFileSync(new URL('never_block.txt', assets), 'utf8'));
+});
+
+test('DoH model blocks an unlisted registrable name with NXDOMAIN for every record type', async () => {
+  const {calls, deps: d} = deps({blocksDomain: createDomainDetector()});
+  const name = 'cdn.casino-slot-bonus777.com.bd';
+  assert.equal(matchBlocked(name, sets), null);
+  for (const type of [1, 28, 65]) {
+    const bytes = query(name, type);
+    const res = await handleDoh(post(bytes), d);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    const out = new Uint8Array(await res.arrayBuffer());
+    const header = new DataView(out.buffer);
+    assert.equal(header.getUint16(0), 0x1234);
+    assert.equal(header.getUint16(2), 0x8183);
+    assert.equal(header.getUint16(4), 1);
+    assert.equal(header.getUint16(6), 0);
+    assert.deepEqual(out.subarray(12), bytes.subarray(12));
+  }
+  assert.equal(calls.length, 0);
+  await handleDoh(post(query('casino-slot-bonus777.example.co.uk')), d);
+  await handleDoh(post(query('fantasy-slot777.co.uk')), d);
+  assert.equal(calls.length, 2, 'only the registrable label matters and review scores pass through');
+});
+
+test('listed names, bypass names and mirrors short-circuit the model', async () => {
+  const {calls, deps: d} = deps({
+    brands: ['babu88'],
+    blocksDomain: () => assert.fail('known names should skip scoring'),
+  });
+  for (const name of [bundled.at(0), 'dns.google', 'babu88a.com']) {
+    const out = new DataView(await (await handleDoh(post(query(name)), d)).arrayBuffer());
+    assert.equal(out.getUint16(2) & 15, 0);
+    assert.equal(out.getUint16(6), 1);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('detector applies Android exemptions, includes the threshold and resets its cap at midnight UTC', () => {
+  // Zero weights and bias give a score of exactly 0.5 for every name.
+  const modelBase64 = encodeModel({kind: 1, bits: 10, weights: new Int8Array(1024), scale: 1,
+    bias: 0, block: 0.5, review: 0.25, revision: 1}).toString('base64');
+  let time = 86_399_999;
+  const blocks = createDomainDetector({modelBase64, now: () => time});
+  for (const name of ['shop.google.com', 'tracker.cloudfront.net', 'api.bkash.com', 'printer.local', 'in-addr.arpa', '127.0.0.1', 'localhost']) {
+    assert.equal(blocks(name), false, name);
+  }
+  for (let i = 0; i < 40; i++) assert.equal(blocks('unlisted.example'), true);
+  assert.equal(blocks('another-unlisted.example'), false);
+  time++;
+  assert.equal(blocks('another-unlisted.example'), true);
+  assert.equal(createDomainDetector({modelBase64: modelBase64.slice(0, -8)})('unlisted.example'), false);
 });
