@@ -71,7 +71,12 @@ object LiveDetector {
      * True when a website not on any list should be blocked. Called by RulesStore.isBlocked after every
      * list has said no, so it only ever sees unknown names.
      */
-    fun blocksDomain(context: Context, host: String): Boolean {
+    fun blocksDomain(context: Context, host: String): Boolean = try { judgeDomain(context, host) } catch (_: Throwable) {
+        // The detector must never take the DNS filter or the app guard down with it.
+        false
+    }
+
+    private fun judgeDomain(context: Context, host: String): Boolean {
         val site = DetectorModel.registrableDomain(host) ?: return false
         if (LearnedDirectory.hasDomain(context, site)) return true
         val m = models(context)
@@ -92,7 +97,9 @@ object LiveDetector {
      * An AppBlockRules-style reason for an installed app no list knows, or "". Called by BlockedAppCatalog
      * after its own rules said no and the app is not an essential system app.
      */
-    fun appReason(context: Context, pkg: String, label: String?): String {
+    fun appReason(context: Context, pkg: String, label: String?): String = try { judgeApp(context, pkg, label) } catch (_: Throwable) { "" }
+
+    private fun judgeApp(context: Context, pkg: String, label: String?): String {
         LearnedDirectory.appReason(context, pkg)?.let { return it }
         val text = (pkg + " " + label.orEmpty()).lowercase()
         if (label != null && banglaTerms.any { label.contains(it) }) return learnApp(context, pkg, label, DETECTED_APP, 1.0, 0)

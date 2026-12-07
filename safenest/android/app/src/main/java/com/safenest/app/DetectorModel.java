@@ -84,7 +84,8 @@ public final class DetectorModel {
     private static final Pattern NOT_ALNUM = Pattern.compile("[^a-z0-9]+");
     private static final Pattern PACKAGE = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+");
     private static final Pattern PACKAGE_SPLIT = Pattern.compile("[._]+");
-    private static final Pattern LABEL_SPLIT = Pattern.compile("[^\\p{L}\\p{N}]+", Pattern.UNICODE_CHARACTER_CLASS);
+    // No UNICODE_CHARACTER_CLASS flag: Android's regex engine rejects it, and \p{L} / \p{N} are Unicode-wide already.
+    private static final Pattern LABEL_SPLIT = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     /** {label, suffix} of a hostname ("m.jeetbuzz-bd.live" -> jeetbuzz-bd, live), or null. */
     public static String[] registrable(String hostname) {
