@@ -1,0 +1,153 @@
+/* SafeNest homepage, 2026 redesign.
+   One typeface (Anek Bangla, Bangla + Latin) whose width axis does the work: condensed and heavy for
+   display, normal width for reading. Hot pink is the page; raspberry is the ink; one plum band carries
+   the lock section. The rabbit is the one moment of motion. */
+:root {
+  --pink: #FF2E8A;
+  --ink: #6E0A3C;
+  --blush: #FFE3EF;
+  --night: #2B0618;
+  --butter: #FFD24D;
+  --paper: #FFF7FB;
+  --measure: 62ch;
+  --gutter: clamp(20px, 5vw, 72px);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--pink); color: var(--ink);
+  font-family: 'Anek Bangla', system-ui, sans-serif; font-stretch: 100%;
+  font-size: clamp(17px, 1.05vw + 12px, 20px); line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+img { display: block; max-width: 100%; }
+:focus-visible { outline: 3px solid var(--butter); outline-offset: 4px; border-radius: 6px; }
+
+/* Language: every phrase exists in both; the root class shows one. */
+html.lang-en [lang="bn"], html.lang-bn [lang="en"]:not(html) { display: none; }
+
+.skip { position: absolute; left: 16px; top: -100px; background: var(--paper); padding: 12px 16px; border-radius: 10px; z-index: 50; }
+.skip:focus { top: 12px; }
+
+/* Header */
+.top {
+  display: flex; align-items: center; gap: 24px; padding: 18px var(--gutter);
+  position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--pink) 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+.logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.logo img { width: 44px; height: 44px; }
+.logo span { font-stretch: 75%; font-weight: 800; font-size: 30px; letter-spacing: -.5px; line-height: 1; }
+.top nav { display: flex; gap: 26px; margin-left: auto; font-weight: 600; font-size: 17px; }
+.top nav a { text-decoration: none; }
+.top nav a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.switch {
+  border: 2px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-weight: 700;
+  font-size: 16px; padding: 6px 14px; border-radius: 999px; cursor: pointer; min-height: 44px;
+}
+@media (max-width: 860px) { .top nav { display: none; } .switch { margin-left: auto; } }
+
+/* Hero */
+.hero {
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); align-items: end;
+  padding: clamp(24px, 4vw, 56px) var(--gutter) 0; gap: 2vw; min-height: calc(100vh - 80px); max-height: 980px;
+}
+.hero h1 {
+  font-stretch: 75%; font-weight: 800; font-size: clamp(64px, 11.5vw, 196px); line-height: .86;
+  letter-spacing: -.02em; margin: 0 0 28px; color: var(--ink);
+}
+.hero h1[lang="bn"] { font-size: clamp(52px, 8.6vw, 148px); line-height: 1.02; }
+.hero .lede { font-size: clamp(19px, 1.4vw + 10px, 26px); max-width: 34ch; margin: 0 0 32px; font-weight: 500; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: clamp(32px, 6vw, 80px); }
+.btn {
+  display: inline-flex; align-items: center; min-height: 54px; padding: 0 28px; border-radius: 999px;
+  font-weight: 700; font-size: 18px; text-decoration: none; border: 2px solid var(--ink);
+}
+.btn.solid { background: var(--ink); color: var(--paper); }
+.btn.solid:hover { background: var(--night); border-color: var(--night); }
+.btn.line:hover { background: var(--ink); color: var(--paper); }
+.status { font-size: 15px; opacity: .85; margin: -56px 0 40px; }
+@media (max-width: 760px) { .status { margin-top: -18px; } }
+
+.bunny { position: relative; align-self: end; aspect-ratio: 760 / 1190; width: min(100%, 460px); justify-self: end; }
+.bunny i { position: absolute; inset: 0; background-size: 100% 100%; }
+.bunny .base { background-image: url('assets/rabbit/base.webp'); }
+.bunny .earL { background-image: url('assets/rabbit/earL.webp'); transform-origin: 36.8% 23.5%; }
+.bunny .earR { background-image: url('assets/rabbit/earR.webp'); transform-origin: 61.3% 19.6%; }
+.bunny .armL { background-image: url('assets/rabbit/armL.webp'); transform-origin: 41.2% 61%; }
+.bunny .armR { background-image: url('assets/rabbit/armR.webp'); transform-origin: 80.6% 56%; }
+/* The one orchestrated moment: the rabbit hops in and waves, then keeps a slow ear twitch. */
+@media (prefers-reduced-motion: no-preference) {
+  .bunny { animation: hop 900ms cubic-bezier(.2, .9, .3, 1.2) 200ms both; }
+  .bunny .armR { animation: wave 1.4s ease-in-out 1.1s 2; }
+  .bunny .earL { animation: twitch 7s ease-in-out 2.5s infinite; }
+  .bunny .earR { animation: twitch 7s ease-in-out 3.1s infinite reverse; }
+}
+@keyframes hop { from { transform: translateY(40%) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes wave { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-16deg); } 65% { transform: rotate(10deg); } }
+@keyframes twitch { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(-7deg); } 96% { transform: rotate(4deg); } }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; min-height: 0; max-height: none; }
+  .bunny { width: 62%; justify-self: center; margin-top: -10px; }
+}
+
+/* Sections */
+.band { padding: clamp(64px, 9vw, 140px) var(--gutter); }
+.band h2 {
+  font-stretch: 75%; font-weight: 800; font-size: clamp(42px, 6.2vw, 104px); line-height: .92;
+  letter-spacing: -.015em; margin: 0 0 28px; max-width: 14ch;
+}
+.band h2[lang="bn"] { line-height: 1.08; font-size: clamp(36px, 5vw, 84px); }
+.band p { max-width: var(--measure); margin: 0 0 18px; }
+.paper { background: var(--paper); }
+.blush { background: var(--blush); }
+
+/* Mirrors: names crossed out as SafeNest catches them. */
+.mirrors { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6vw; align-items: start; }
+.feed { list-style: none; margin: 0; padding: 0; font-stretch: 87.5%; font-weight: 600; font-size: clamp(20px, 2.2vw, 34px); }
+.feed li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 2px solid #6E0A3C26; }
+.feed s { text-decoration-thickness: 3px; text-decoration-color: var(--pink); }
+.feed small { font-stretch: 100%; font-weight: 600; font-size: 15px; white-space: nowrap; align-self: center; }
+.feed .caught small { color: var(--pink); }
+.feed-note { font-size: 15px; opacity: .8; margin-top: 14px; }
+@media (max-width: 860px) { .mirrors { grid-template-columns: 1fr; } }
+
+/* Layers: four rings around the phone, one per protection. Not a sequence, so no numbers. */
+.layers { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 6vw; align-items: center; }
+.rings { width: 100%; max-width: 520px; justify-self: center; }
+.layer { padding: 20px 0; border-top: 2px solid #6E0A3C26; }
+.layer h3 { font-stretch: 87.5%; font-weight: 800; font-size: clamp(24px, 2vw, 32px); margin: 0 0 6px; line-height: 1.1; }
+.layer p { margin: 0; }
+@media (max-width: 860px) { .layers { grid-template-columns: 1fr; } .rings { max-width: 340px; } }
+
+/* The lock: the one dark band. */
+.lock { background: var(--night); color: var(--paper); }
+.lock h2 { color: var(--paper); }
+.lock .home-list { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 0 48px; }
+.lock .home-list li { padding: 16px 0; border-top: 1px solid #FFF7FB33; display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+.lock .home-list li span:last-child { color: var(--butter); font-weight: 700; white-space: nowrap; }
+.lock p { color: #FFE3EFcc; }
+
+/* Prices */
+.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 40px; border-top: 3px solid var(--ink); }
+.plan { padding: 28px 28px 32px 0; }
+.plan + .plan { padding-left: 28px; border-left: 2px solid #6E0A3C26; }
+.plan h3 { font-weight: 700; font-size: 20px; margin: 0 0 8px; }
+.plan .price { font-stretch: 75%; font-weight: 800; font-size: clamp(54px, 6vw, 92px); line-height: 1; margin: 0; }
+.plan .per { margin: 6px 0 0; font-size: 16px; }
+.plan.best .price { color: var(--pink); }
+@media (max-width: 760px) {
+  .plans { grid-template-columns: 1fr; }
+  .plan, .plan + .plan { padding: 22px 0; border-left: 0; border-bottom: 2px solid #6E0A3C26; }
+}
+
+/* Story */
+.story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6vw; }
+.story blockquote { margin: 0; font-stretch: 87.5%; font-weight: 700; font-size: clamp(28px, 3vw, 46px); line-height: 1.12; }
+@media (max-width: 860px) { .story { grid-template-columns: 1fr; } }
+
+footer { padding: 48px var(--gutter) 64px; display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: center; }
+footer nav { display: flex; flex-wrap: wrap; gap: 12px 28px; font-weight: 600; }
+footer small { flex-basis: 100%; opacity: .8; font-size: 14px; }
