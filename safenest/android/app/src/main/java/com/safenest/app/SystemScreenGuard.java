@@ -74,6 +74,24 @@ public final class SystemScreenGuard {
         "allow multiple users", "use multiple users", "create second space", "turn on second space",
         "go to second space", "set up private space", "অতিথি যোগ করুন", "ব্যবহারকারী যোগ করুন",
         "একাধিক ব্যবহারকারীকে অনুমতি দিন", "দ্বিতীয় স্পেস তৈরি করুন");
+    /**
+     * SafeNest's own battery usage page (Unrestricted / Optimized / Restricted on stock Android and Samsung;
+     * No restrictions / Battery saver / Restrict background on MIUI). The caller bounces it only once SafeNest is
+     * already unrestricted, so setup can still reach it, the same contract as the own VPN page.
+     */
+    public static boolean isOwnBatteryChoicePage(String pkg, Collection<String> labels) {
+        if (!SETTINGS.contains(pkg) || labels == null || !hasOwnIdentity(labels)) return false;
+        boolean free = false, limited = false;
+        for (String raw : labels) {
+            if (raw == null) continue;
+            String t = raw.trim().toLowerCase(Locale.ROOT);
+            if (t.equals("unrestricted") || t.equals("no restrictions") || t.equals("সীমাহীন")) free = true;
+            if (t.equals("restricted") || t.equals("restrict background activity") || t.equals("restrict background apps")
+                || t.equals("optimized") || t.equals("optimised") || t.equals("সীমিত")) limited = true;
+        }
+        return free && limited;
+    }
+
     public static boolean isUserSpaceScreen(String pkg, Collection<String> labels) {
         if (!SETTINGS.contains(pkg) || labels == null) return false;
         boolean privateSpacePage = false, setUp = false;

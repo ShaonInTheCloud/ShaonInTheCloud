@@ -51,6 +51,7 @@ class SafeNestVpnService : VpnService() {
         private const val NOTIFICATION_ID = 2401
         private const val ALERT_ID = 2402
         private const val GUARD_DOWN_ID = 7303
+        private const val BATTERY_ID = 7304
         private const val GUARD_WATCH_PREFS = "safenest_guard_watch"
         private const val DNS_IP = "10.91.0.53"
         private val DNS_ADDRESS = byteArrayOf(10, 91, 0, 53)
@@ -130,6 +131,7 @@ class SafeNestVpnService : VpnService() {
             }
             samplePlatformStatus()
             if (watchGuard()) return
+            watchBattery()
             if (session != null) {
                 refreshUnderlying()
                 main.postDelayed(this, 2000)
@@ -161,6 +163,32 @@ class SafeNestVpnService : VpnService() {
         disposeSession()
         startProtection()
         return true
+    }
+
+    /** Battery optimisation switched back on during a paid period: battery savers may stop the guard next, so say so now. */
+    private fun watchBattery() {
+        val prefs = getSharedPreferences(GUARD_WATCH_PREFS, MODE_PRIVATE)
+        val free = GuardPreferences.isBatteryUnrestricted(this)
+        if (!ProtectionCommitment.isActive(this) || free) {
+            if (free != prefs.getBoolean("battery_free", false)) prefs.edit().putBoolean("battery_free", free).putBoolean("battery_alerted", false).apply()
+            if (free) try { getSystemService(NotificationManager::class.java)?.cancel(BATTERY_ID) } catch (_: Exception) {}
+            return
+        }
+        if (!prefs.getBoolean("battery_free", false) || prefs.getBoolean("battery_alerted", false)) return
+        prefs.edit().putBoolean("battery_alerted", true).apply()
+        try {
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            manager.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "SafeNest protection alerts", NotificationManager.IMPORTANCE_HIGH))
+            val open = PendingIntent.getActivity(this, 3, GuardPreferences.batterySettingsIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val bangla = Region.current(this) == Region.BANGLADESH
+            manager.notify(BATTERY_ID, Notification.Builder(this, ALERT_CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle(if (bangla) "SafeNest-এর ব্যাটারি সীমা আবার চালু হয়েছে" else "SafeNest's battery limit is back on")
+                .setContentText(if (bangla) "ট্যাপ করে SafeNest-কে আবার “সীমাহীন” করুন, নইলে গার্ড বন্ধ হলে ইন্টারনেট থেমে যাবে।"
+                    else "Tap and set SafeNest to Unrestricted again, or internet pauses if the guard is stopped.")
+                .setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true).setContentIntent(open).build())
+        } catch (_: Exception) {}
     }
 
     private fun notifyGuardDown() {

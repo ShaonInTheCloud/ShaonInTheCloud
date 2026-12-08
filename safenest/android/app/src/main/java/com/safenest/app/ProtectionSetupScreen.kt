@@ -239,6 +239,12 @@ fun ProtectionSetupScreen(
         SetupCard(t("3. Keep protection running", "৩. সুরক্ষা চালু রাখুন")) {
             StatusLine(t("Battery optimization", "ব্যাটারি অপ্টিমাইজেশন"), if (unrestricted) t("Unrestricted", "সীমাহীন") else t("Check Android battery settings", "Android ব্যাটারি সেটিংস দেখুন"))
             OutlinedButton(onClick = { openSettings(GuardPreferences.batterySettingsIntent(context)) }) { Text(t("Open battery settings", "ব্যাটারি সেটিংস খুলুন")) }
+            // Xiaomi, Oppo/Realme, Vivo, Huawei, Samsung, Tecno/Infinix add their own background killer on top.
+            OemBackgroundSettings.page(context)?.let { oem ->
+                Text(t(oem.english, oem.bangla), fontSize = 12.sp)
+                OutlinedButton(onClick = { openSettings(oem.intent) }) { Text(t("Open phone maker settings", "ফোন নির্মাতার সেটিংস খুলুন")) }
+            }
+            Text(t("Also lock SafeNest in Recent apps if your phone offers it.", "ফোনে সুযোগ থাকলে Recent apps-এ SafeNest লক করে রাখুন।"), fontSize = 11.sp, color = SetupMuted)
             if (Build.VERSION.SDK_INT >= 33 && !notifications) OutlinedButton(onClick = { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text(t("Allow protection notifications", "সুরক্ষার বিজ্ঞপ্তি অনুমোদন করুন")) }
             StatusLine(t("Always-on VPN", "Always-on VPN"), if (Build.VERSION.SDK_INT < 29) t("Check Android VPN settings", "Android VPN সেটিংস দেখুন") else if (alwaysOn) t("On", "চালু") else t("Off", "বন্ধ"))
             Text(t("After both tests pass, enable Always-on in Android VPN settings and leave “Block connections without VPN” OFF.", "দুই পরীক্ষা সফল হলে Android VPN সেটিংসে Always-on চালু করুন এবং “Block connections without VPN” বন্ধ রাখুন।"), fontSize = 12.sp)

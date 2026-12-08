@@ -368,6 +368,14 @@ class SafeNestAccessibilityService : AccessibilityService() {
                 hardExit(now, "vpn_consent", "SafeNest blocked another VPN from taking over the connection.")
                 return true
             }
+            // SafeNest's battery choice page once it is Unrestricted: switching back to Optimized/Restricted would let
+            // battery savers stop the guard, so the page bounces like the own VPN page does once Always-on is on.
+            if (guardActive && GuardPreferences.isBatteryUnrestricted(this) &&
+                SystemScreenGuard.isOwnBatteryChoicePage(name, screen.labels)) {
+                cancelControlScan()
+                hardExit(now, "battery_page", "SafeNest's battery setting is locked during your protection period.")
+                return true
+            }
             // Another user, guest mode, Second space or Private space would run without SafeNest.
             if (guardActive && SystemScreenGuard.isUserSpaceScreen(name, screen.labels)) {
                 cancelControlScan()

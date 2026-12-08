@@ -30,6 +30,11 @@ public final class CommitmentGuardRegression {
         check(!CommitmentRules.active(true, ends, CommitmentRules.effectiveNow(day, anchor, 500, high)), "released after exactly 7 days of uptime");
         check(SystemScreenGuard.blocksSafeNestControl("com.android.settings", List.of("SafeNest", "Disconnect this VPN?"), List.of("Cancel", "Disconnect"), false), "SafeNest disconnect dialog");
         check(SystemScreenGuard.blocksSafeNestControl("com.google.android.packageinstaller", List.of("SafeNest"), List.of("Uninstall"), false), "SafeNest uninstall");
+        // SafeNest's own battery choice page (bounced by the service only once SafeNest is already unrestricted).
+        check(SystemScreenGuard.isOwnBatteryChoicePage("com.android.settings", List.of("SafeNest", "Unrestricted", "Optimized", "Restricted")), "stock battery page");
+        check(SystemScreenGuard.isOwnBatteryChoicePage("com.miui.securitycenter", List.of("SafeNest", "No restrictions", "Battery saver (recommended)", "Restrict background apps")), "MIUI battery page");
+        check(!SystemScreenGuard.isOwnBatteryChoicePage("com.android.settings", List.of("Chrome", "Unrestricted", "Optimized", "Restricted")), "another app's battery page stays open");
+        check(!SystemScreenGuard.isOwnBatteryChoicePage("com.android.settings", List.of("SafeNest", "Battery", "Storage", "Force stop")), "SafeNest App info itself stays open");
         // Other users, guest mode, Second space and Private space run without SafeNest.
         check(SystemScreenGuard.isUserSpaceScreen("com.android.settings", List.of("Multiple users", "Allow multiple users", "Add user")), "Pixel multiple users page");
         check(SystemScreenGuard.isUserSpaceScreen("com.android.settings", List.of("Users", "You (Owner)", "Add guest")), "Add guest");

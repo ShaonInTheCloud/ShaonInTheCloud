@@ -22,7 +22,14 @@ Xiaomi, Huawei, Oppo and others often stop Accessibility services after a restar
 - As soon as the guard runs again, internet comes back by itself.
 - It only arms after the guard has run once in the period, so first-time setup is never cut off. The 45-second grace covers app updates and quick rebinds.
 
-The existing setup screen already asks for unrestricted battery use. On Xiaomi and Oppo, users should also enable Autostart and lock SafeNest in Recents.
+**Built: battery-saver hardening**
+1. **Battery exemption.** Setup shows the status and opens Android's battery optimisation list. It uses the settings list rather than the direct exemption prompt, which Google Play limits to approved use cases.
+2. **Foreground service.** The VPN runs as a foreground service with its own notification.
+3. **Phone-maker killers.** Setup detects the brand and opens that maker's own page, with a one-line instruction (`OemBackgroundSettings`): Xiaomi/Redmi/Poco Autostart and battery saver, Oppo/Realme/OnePlus startup manager, Vivo/iQOO background start, Huawei/Honor app launch, Samsung sleeping apps, Tecno/Infinix/itel Phone Master, and Asus. If the page has moved, it falls back to SafeNest's App info.
+4. **Locked once set.** During a paid period, SafeNest's own battery choice page (Unrestricted / Optimized / Restricted, or MIUI's equivalents) bounces Home once SafeNest is already unrestricted. It stays reachable during setup, the same contract as the VPN page.
+5. **If it is changed anyway.** A high-priority alert asks the user to set Unrestricted again. If the guard is then stopped, the watchdog above pauses internet.
+
+**Limit:** No app can fully stop a maker's killer. These steps make it rare, and the watchdog keeps it from becoming a way to gamble.
 
 ## 6. Another device
 
