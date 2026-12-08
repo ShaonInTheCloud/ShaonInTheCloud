@@ -19,6 +19,7 @@ import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /** Canonical, signed domain snapshots. No Android, JSON parser or network dependency. */
@@ -99,6 +100,69 @@ public final class CatalogVerifier {
 
     /** For reloading a previously accepted local snapshot only. Expired good rules remain active and are flagged stale. */
     public static Snapshot verifyStored(byte[] envelope, String previouslyPinnedKeyPem) throws GeneralSecurityException {
+        PublicKey key = parsePublicKey(previouslyPinnedKeyPem);
+        // No rule parsing occurs before signature authentication succeeds.
+        return parsePayload(authenticate(envelope, key), fingerprint(key));
+    }
+
+    // ---------------- Signed IP list: addresses that host several confirmed gambling sites ----------------
+
+    public static final String IP_PAYLOAD_HEADER = "SAFENEST-IPS/1";
+    public static final int MAX_IPS = 3000;
+
+    public static final class IpSnapshot {
+        public final long revision;
+        public final Instant issuedAt, expiresAt;
+        /** Each entry is a single address: {byte[] address, Integer prefix (32 or 128)}. */
+        public final List<Object[]> addresses;
+        private IpSnapshot(long revision, Instant issuedAt, Instant expiresAt, List<Object[]> addresses) {
+            this.revision = revision; this.issuedAt = issuedAt; this.expiresAt = expiresAt;
+            this.addresses = Collections.unmodifiableList(addresses);
+        }
+        public boolean isStale(Instant now) { return !now.isBefore(expiresAt) || now.isBefore(issuedAt.minusSeconds(300)); }
+    }
+
+    /**
+     * Same envelope and key as the domain catalog, but a different payload header, so a signed domain catalog
+     * can never be accepted as an IP list or the other way round. Only single public addresses are allowed:
+     * never a range, so one bad entry cannot black-hole a whole network.
+     */
+    public static IpSnapshot verifyIpList(byte[] envelope, String pinnedKeyPem, long previousRevision, Instant now)
+            throws GeneralSecurityException {
+        String[] lines = strictAscii(authenticate(envelope, parsePublicKey(pinnedKeyPem))).split("\n", -1);
+        if (lines.length < 5 || lines.length > MAX_IPS + 5 || !lines[0].equals(IP_PAYLOAD_HEADER)
+                || !lines[1].startsWith("revision:") || !lines[2].startsWith("issued-at:")
+                || !lines[3].startsWith("expires-at:") || !lines[lines.length - 1].isEmpty())
+            throw new GeneralSecurityException("Malformed IP list metadata or record limit exceeded");
+        long revision;
+        String revisionText = lines[1].substring(9);
+        try {
+            revision = Long.parseLong(revisionText);
+            if (revision <= 0 || !Long.toString(revision).equals(revisionText)) throw new NumberFormatException();
+        } catch (NumberFormatException invalid) { throw new GeneralSecurityException("Positive canonical revision required", invalid); }
+        Instant issuedAt = parseTime(lines[2].substring(10)), expiresAt = parseTime(lines[3].substring(11));
+        long duration = expiresAt.getEpochSecond() - issuedAt.getEpochSecond();
+        if (duration <= 0 || duration > MAX_VALIDITY_SECONDS) throw new GeneralSecurityException("IP list validity must be between one second and 366 days");
+        if (revision <= previousRevision) throw new GeneralSecurityException("IP list revision must increase; replay or rollback rejected");
+        java.util.ArrayList<Object[]> out = new java.util.ArrayList<>();
+        String previous = "";
+        for (int i = 4; i < lines.length - 1; i++) {
+            String row = lines[i];
+            if (row.compareTo(previous) <= 0) throw new GeneralSecurityException("IP records must be unique and lexically sorted");
+            previous = row;
+            if (!row.startsWith("ip:") || row.indexOf('/') >= 0) throw new GeneralSecurityException("Only single ip: addresses are accepted");
+            Object[] entry = IpRules.parseBlockEntry(row.substring(3));
+            if (entry == null || (int) entry[1] != ((byte[]) entry[0]).length * 8 || row.substring(3).indexOf('#') >= 0)
+                throw new GeneralSecurityException("IP list contains a private, reserved or malformed address");
+            out.add(entry);
+        }
+        IpSnapshot snapshot = new IpSnapshot(revision, issuedAt, expiresAt, out);
+        if (snapshot.isStale(now)) throw new GeneralSecurityException("IP list expired or issued in the future");
+        return snapshot;
+    }
+
+    /** Checks size, envelope shape and the P-256 signature; returns the authenticated payload bytes. */
+    private static byte[] authenticate(byte[] envelope, PublicKey key) throws GeneralSecurityException {
         if (envelope == null || envelope.length > MAX_ENVELOPE_BYTES)
             throw new GeneralSecurityException("Signed catalog exceeds the size limit");
         String document = strictAscii(envelope);
@@ -108,13 +172,11 @@ public final class CatalogVerifier {
             throw new GeneralSecurityException("Malformed signed catalog envelope");
         byte[] payload = canonicalBase64(rows[1].substring(8), MAX_PAYLOAD_BYTES);
         byte[] signature = canonicalBase64(rows[2].substring(10), 80);
-        PublicKey key = parsePublicKey(previouslyPinnedKeyPem);
         Signature checker = Signature.getInstance("SHA256withECDSA");
         checker.initVerify(key);
         checker.update(payload);
         if (!checker.verify(signature)) throw new GeneralSecurityException("Catalog signature does not match the configured public key");
-        // No rule parsing occurs before signature authentication succeeds.
-        return parsePayload(payload, fingerprint(key));
+        return payload;
     }
 
     private static byte[] canonicalBase64(String text, int max) throws GeneralSecurityException {

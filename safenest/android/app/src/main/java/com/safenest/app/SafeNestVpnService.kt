@@ -50,6 +50,9 @@ class SafeNestVpnService : VpnService() {
         const val EXTRA_RESTORE = "com.safenest.app.RESTORE_PROTECTION"
         private const val NOTIFICATION_ID = 2401
         private const val ALERT_ID = 2402
+        private const val GUARD_DOWN_ID = 7303
+        private const val BATTERY_ID = 7304
+        private const val GUARD_WATCH_PREFS = "safenest_guard_watch"
         private const val DNS_IP = "10.91.0.53"
         private val DNS_ADDRESS = byteArrayOf(10, 91, 0, 53)
         private const val TAG = "SafeNestDns"
@@ -103,6 +106,8 @@ class SafeNestVpnService : VpnService() {
     }
 
     @Volatile private var session: Session? = null
+    @Volatile private var failClosed = false
+    private var guardDownSince = 0L
     @Volatile private var reportedUnderlying: Network? = null
     private val failedQueries = AtomicInteger(0)
     private val main = Handler(Looper.getMainLooper())
@@ -125,11 +130,83 @@ class SafeNestVpnService : VpnService() {
                 return
             }
             samplePlatformStatus()
+            if (watchGuard()) return
+            watchBattery()
             if (session != null) {
                 refreshUnderlying()
                 main.postDelayed(this, 2000)
             }
         }
+    }
+
+    /**
+     * Guard watchdog. The Accessibility guard is what sends people Home; if Android, a battery saver or the user
+     * switches it off during a paid period, it cannot do that any more. The VPN then takes over: after a short
+     * grace period it routes all traffic into the tunnel and drops it (SafeNest itself stays online), and a
+     * notice opens the Accessibility setting. Internet comes back by itself as soon as the guard is running again.
+     * Only armed once the guard has run during this period, so first-time setup is never cut off.
+     * Returns true when it restarted the tunnel (the restarted session schedules its own polling).
+     */
+    private fun watchGuard(): Boolean {
+        val prefs = getSharedPreferences(GUARD_WATCH_PREFS, MODE_PRIVATE)
+        val expected = GuardPreferences.isSelected(this) && ProtectionCommitment.isActive(this) && !LocalTestSession.enabled
+        val up = GuardPreferences.isAccessibilityEnabled(this) && GuardPreferences.isServiceConnected()
+        val decision = GuardWatchRules.decide(expected, up, prefs.getBoolean("seen_up", false), guardDownSince,
+            failClosed, System.currentTimeMillis())
+        if (decision.seenUp != prefs.getBoolean("seen_up", false)) prefs.edit().putBoolean("seen_up", decision.seenUp).apply()
+        guardDownSince = decision.downSince
+        if (decision.failClosed == failClosed) return false
+        failClosed = decision.failClosed
+        val manager = getSystemService(NotificationManager::class.java)
+        if (failClosed) notifyGuardDown() else try { manager?.cancel(GUARD_DOWN_ID) } catch (_: Exception) {}
+        Log.i(TAG, if (failClosed) "Guard down: internet paused" else "Guard back: internet restored")
+        disposeSession()
+        startProtection()
+        return true
+    }
+
+    /** Battery optimisation switched back on during a paid period: battery savers may stop the guard next, so say so now. */
+    private fun watchBattery() {
+        val prefs = getSharedPreferences(GUARD_WATCH_PREFS, MODE_PRIVATE)
+        val free = GuardPreferences.isBatteryUnrestricted(this)
+        if (!ProtectionCommitment.isActive(this) || free) {
+            if (free != prefs.getBoolean("battery_free", false)) prefs.edit().putBoolean("battery_free", free).putBoolean("battery_alerted", false).apply()
+            if (free) try { getSystemService(NotificationManager::class.java)?.cancel(BATTERY_ID) } catch (_: Exception) {}
+            return
+        }
+        if (!prefs.getBoolean("battery_free", false) || prefs.getBoolean("battery_alerted", false)) return
+        prefs.edit().putBoolean("battery_alerted", true).apply()
+        try {
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            manager.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "SafeNest protection alerts", NotificationManager.IMPORTANCE_HIGH))
+            val open = PendingIntent.getActivity(this, 3, GuardPreferences.batterySettingsIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val bangla = Region.current(this) == Region.BANGLADESH
+            manager.notify(BATTERY_ID, Notification.Builder(this, ALERT_CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle(if (bangla) "SafeNest-এর ব্যাটারি সীমা আবার চালু হয়েছে" else "SafeNest's battery limit is back on")
+                .setContentText(if (bangla) "ট্যাপ করে SafeNest-কে আবার “সীমাহীন” করুন, নইলে গার্ড বন্ধ হলে ইন্টারনেট থেমে যাবে।"
+                    else "Tap and set SafeNest to Unrestricted again, or internet pauses if the guard is stopped.")
+                .setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true).setContentIntent(open).build())
+        } catch (_: Exception) {}
+    }
+
+    private fun notifyGuardDown() {
+        try {
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            manager.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "SafeNest protection alerts", NotificationManager.IMPORTANCE_HIGH))
+            val open = PendingIntent.getActivity(this, 2, Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val bangla = Region.current(this) == Region.BANGLADESH
+            manager.notify(GUARD_DOWN_ID, Notification.Builder(this, ALERT_CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle(if (bangla) "SafeNest গার্ড বন্ধ: ইন্টারনেট থামানো হয়েছে" else "SafeNest guard is off: internet paused")
+                .setContentText(if (bangla) "চালু করতে ট্যাপ করুন: Accessibility → SafeNest" else "Tap to turn it back on: Accessibility → SafeNest")
+                .setStyle(Notification.BigTextStyle().bigText(if (bangla)
+                    "আপনার সুরক্ষার সময় চলাকালীন SafeNest-এর গার্ড বন্ধ হয়ে গেছে (ব্যাটারি সেভার বা সেটিংস)। গার্ড আবার চালু না হওয়া পর্যন্ত ইন্টারনেট বন্ধ থাকবে। কল ও SMS চলবে।"
+                    else "SafeNest's guard was switched off during your protection period (battery saver or settings). Internet stays paused until it is back on. Calls and SMS still work."))
+                .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setContentIntent(open).build())
+        } catch (_: Exception) {}
     }
 
     override fun onCreate() { super.onCreate(); instance = this }
@@ -191,6 +268,11 @@ class SafeNestVpnService : VpnService() {
             // is dropped: sites opened by IP address fail instead of bypassing the DNS filter.
             for (range in BlockedIps.ranges(this)) {
                 try { builder.addRoute(range.address, range.prefix) } catch (_: Exception) {}
+            }
+            if (failClosed) {
+                // Guard down during a paid period (watchGuard): everything is routed in and dropped by the packet
+                // loop, which only answers DNS. SafeNest itself stays outside so it can still verify and update.
+                builder.addRoute("0.0.0.0", 0).addRoute("::", 0).addDisallowedApplication(packageName)
             }
             val descriptor = builder.establish() ?: throw IllegalStateException("VPN consent is no longer available")
             val current = Session(descriptor)
@@ -467,7 +549,7 @@ class SafeNestVpnService : VpnService() {
             return DnsPacketCodec.error(query, 2)
         }
         // Lists may change while a query is in flight; check the original and reachable alias chain.
-        if (RulesStore.isBlocked(this, query.hostname) || aliases.targets.any { RulesStore.isBlocked(this, it) }) {
+        if (RulesStore.isBlocked(this, query.hostname) || aliases.targets.any { RulesStore.isBlocked(this, it, detect = false) }) {
             noteBlocked(query.hostname)
             return DnsPacketCodec.error(query, 3)
         }

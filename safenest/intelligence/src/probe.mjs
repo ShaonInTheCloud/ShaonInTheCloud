@@ -26,6 +26,8 @@ export async function probe(host,brands=[],known=new Set()){
   const title=(result.text.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||'';
   const text=result.text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ');
   const apk_links=[...result.text.matchAll(/href=["']([^"']+\.apk(?:\?[^"']*)?)["']/gi)].slice(0,20).flatMap(m=>{try{return [normalize(new URL(m[1],url).href).hostname];}catch{return [];}});
-  return {dns_status:'resolved',resolved_ips:result.ips,http_status:result.status,redirect_target:normalize(url).hostname,classification:classify({host,title,text,brands,redirectKnown:known.has(normalize(url).domain)}),chain,apk_hosts:[...new Set(apk_links)]};
+  return {dns_status:'resolved',resolved_ips:result.ips,http_status:result.status,redirect_target:normalize(url).hostname,classification:classify({host,title,text,brands,redirectKnown:known.has(normalize(url).domain)}),chain,apk_hosts:[...new Set(apk_links)],
+   // Short excerpt for the optional local text model in the hunter; never written to the database.
+   page_excerpt:(title+' | '+text).replace(/\s+/g,' ').trim().slice(0,1500)};
  }throw Error('Too many redirects');
 }

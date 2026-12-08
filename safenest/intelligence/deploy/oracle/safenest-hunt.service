@@ -1,0 +1,21 @@
+[Unit]
+Description=SafeNest daily gambling-site hunt and signed catalogue release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=safenest
+# SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SAFENEST_SIGNING_KEY_FILE; optional META_AD_LIBRARY_TOKEN,
+# META_AD_COUNTRIES, META_AD_TERMS, TELEGRAM_CHANNELS, HUNT_LIMIT.
+EnvironmentFile=/etc/safenest-hunt.env
+WorkingDirectory=/opt/safenest/safenest/intelligence
+ExecStartPre=-/usr/bin/git -C /opt/safenest pull --ff-only
+ExecStart=/usr/bin/node src/cli.mjs hunt
+ExecStartPost=/usr/bin/node src/cli.mjs publish
+TimeoutStartSec=6h
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/safenest /var/lib/safenest
+PrivateTmp=true

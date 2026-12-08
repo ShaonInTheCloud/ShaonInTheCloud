@@ -63,6 +63,49 @@ public final class SystemScreenGuard {
         return SETTINGS.contains(pkg) || INSTALLERS.contains(pkg) || "com.android.vending".equals(pkg) || VPN_DIALOGS.equals(pkg);
     }
     public static boolean isSettingsPackage(String pkg) { return SETTINGS.contains(pkg); }
+
+    /**
+     * Controls that open a space where SafeNest does not run: another user, guest mode, Xiaomi "Second space",
+     * Android's "Private space". Matched as whole labels on Settings pages only, so lists that merely link to
+     * those pages (System, Special features) stay usable; the page holding the control itself bounces Home.
+     */
+    private static final Set<String> USER_SPACE_CONTROLS = set(
+        "add guest", "add user", "add user or profile", "add user or guest", "switch to guest", "guest mode",
+        "allow multiple users", "use multiple users", "create second space", "turn on second space",
+        "go to second space", "set up private space", "অতিথি যোগ করুন", "ব্যবহারকারী যোগ করুন",
+        "একাধিক ব্যবহারকারীকে অনুমতি দিন", "দ্বিতীয় স্পেস তৈরি করুন");
+    /**
+     * SafeNest's own battery usage page (Unrestricted / Optimized / Restricted on stock Android and Samsung;
+     * No restrictions / Battery saver / Restrict background on MIUI). The caller bounces it only once SafeNest is
+     * already unrestricted, so setup can still reach it, the same contract as the own VPN page.
+     */
+    public static boolean isOwnBatteryChoicePage(String pkg, Collection<String> labels) {
+        if (!SETTINGS.contains(pkg) || labels == null || !hasOwnIdentity(labels)) return false;
+        boolean free = false, limited = false;
+        for (String raw : labels) {
+            if (raw == null) continue;
+            String t = raw.trim().toLowerCase(Locale.ROOT);
+            if (t.equals("unrestricted") || t.equals("no restrictions") || t.equals("সীমাহীন")) free = true;
+            if (t.equals("restricted") || t.equals("restrict background activity") || t.equals("restrict background apps")
+                || t.equals("optimized") || t.equals("optimised") || t.equals("সীমিত")) limited = true;
+        }
+        return free && limited;
+    }
+
+    public static boolean isUserSpaceScreen(String pkg, Collection<String> labels) {
+        if (!SETTINGS.contains(pkg) || labels == null) return false;
+        boolean privateSpacePage = false, setUp = false;
+        for (String raw : labels) {
+            if (raw == null) continue;
+            String t = raw.trim().toLowerCase(Locale.ROOT);
+            if (t.equals("private space")) privateSpacePage = true;
+            if (t.equals("set up")) { setUp = true; continue; }
+            if (USER_SPACE_CONTROLS.contains(t)) return true;
+        }
+        return privateSpacePage && setUp;
+    }
+    public static boolean isPlayStore(String pkg) { return PLAY_STORE.equals(pkg); }
+    private static final String PLAY_STORE = "com.android.vending";
     public static boolean isInstallerPackage(String pkg) { return INSTALLERS.contains(pkg); }
 
     /** Any label naming SafeNest (consumer, lab or owner-lab build). */
@@ -112,8 +155,8 @@ public final class SystemScreenGuard {
      * page was on screen moments ago.
      */
     public static String confirmationReason(String pkg, Collection<String> labels, Collection<String> actions, boolean recentlyOnOwnPage) {
-        boolean settings = SETTINGS.contains(pkg), installer = INSTALLERS.contains(pkg);
-        if (!settings && !installer) return "";
+        boolean settings = SETTINGS.contains(pkg), installer = INSTALLERS.contains(pkg), store = PLAY_STORE.equals(pkg);
+        if (!settings && !installer && !store) return "";
         Set<String> text = new HashSet<>();
         labels.stream().map(SystemScreenGuard::normalize).forEach(text::add);
         Set<String> buttons = new HashSet<>();
@@ -125,6 +168,13 @@ public final class SystemScreenGuard {
         boolean own = text.stream().anyMatch(SystemScreenGuard::isSafeNestIdentity) || recentlyOnOwnPage || disableService;
         if (!own) return "";
         boolean confirm = buttons.stream().anyMatch(CONFIRM_BUTTONS::contains);
+        if (store) {
+            // Google Play removes apps itself after its own "Uninstall?" dialog, without the system installer.
+            // Only that dialog counts: SafeNest's store page (Open / Update) stays usable so updates still work.
+            boolean uninstallButton = buttons.contains("uninstall") || buttons.contains("আনইনস্টল") || buttons.contains("poista asennus");
+            boolean question = text.stream().anyMatch(t -> t.contains("uninstall") && t.endsWith("?") || t.contains("আনইনস্টল করবেন"));
+            return uninstallButton && (question || buttons.contains("cancel") || buttons.contains("বাতিল")) ? "store_uninstall_confirm" : "";
+        }
         if (installer) {
             // Uninstall confirmation: app name plus OK/Uninstall. (Play Store and the installer's
             // install screens never carry our identity, so they are unaffected.)
@@ -159,7 +209,7 @@ public final class SystemScreenGuard {
     }
     public static boolean blocksSafeNestControl(String pkg, Collection<String> labels,
                                                 Collection<String> actions, boolean checkedToggle, boolean recentlyOnOwnPage) {
-        if (!SETTINGS.contains(pkg) && !INSTALLERS.contains(pkg)) return false;
+        if (!SETTINGS.contains(pkg) && !INSTALLERS.contains(pkg) && !PLAY_STORE.equals(pkg)) return false;
         boolean ownToggle = checkedToggle && labels.stream().map(SystemScreenGuard::normalize).anyMatch(s ->
             s.equals("use safenest") || s.equals("use safenest app guard"));
         return ownToggle || !confirmationReason(pkg, labels, actions, recentlyOnOwnPage).isEmpty();

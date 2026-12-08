@@ -1,0 +1,3 @@
+# Addresses or ranges the signed IP list must never contain, on top of the shared CDN networks built into
+# intelligence/src/ips.mjs. Add one per line ("203.0.113.7" or "203.0.113.0/24") when an ordinary site
+# turns out to share a server with gambling sites. '#' starts a comment.

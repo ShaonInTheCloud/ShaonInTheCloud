@@ -21,7 +21,7 @@ export function classify({host,title='',text='',brands=[],redirectKnown=false}){
  const matches=brandMatches(host,brands); const score=Math.min(99,signals.length*10+(matches.length?20:0)+(redirectKnown?30:0));
  return {confidence:score>=40?'SUSPECTED':'REVIEW_REQUIRED',score,brand_matches:matches,signal_groups:signals,redirect_to_known:redirectKnown,active:false};
 }
-export function eligible(rows,now=new Date()) {return rows.filter(r=>r.active&&['CONFIRMED','HIGH','MIRROR'].includes(r.confidence)&&r.last_verified&&Date.parse(r.last_verified)>=+now-90*86400000&&r.sources?.some(s=>s.verified&&['regulator','government','reporting','operator'].includes(s.source_type)&&s.source_url?.startsWith('https://')&&s.evidence_summary?.length>=20)).map(r=>({...r,...normalize(r.domain)}));}
+export function eligible(rows,now=new Date()) {return rows.filter(r=>r.active&&['CONFIRMED','HIGH','MIRROR'].includes(r.confidence)&&r.last_verified&&Date.parse(r.last_verified)>=+now-90*86400000&&r.sources?.some(s=>s.verified&&(['regulator','government','reporting','operator'].includes(s.source_type)||(s.source_type==='detector'&&r.confidence==='HIGH'))&&s.source_url?.startsWith('https://')&&s.evidence_summary?.length>=20)).map(r=>({...r,...normalize(r.domain)}));}
 export function makeSnapshot(rows,revision,now=new Date()){
  if(!Number.isSafeInteger(revision)||revision<=0)throw Error('Invalid revision');
  const domains=[...new Map(eligible(rows,now).map(r=>[r.domain,{domain:r.domain,brand:r.brand||null,confidence:r.confidence,category:'gambling'}])).values()].sort((a,b)=>a.domain.localeCompare(b.domain,'en'));

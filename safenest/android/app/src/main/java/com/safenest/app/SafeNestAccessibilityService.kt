@@ -358,14 +358,28 @@ class SafeNestAccessibilityService : AccessibilityService() {
             val guardActive = BuildConfig.ALLOW_SYSTEM_GUARD || testControls
             qa("inspect pkg=$name title=$windowTitle own=${SystemScreenGuard.hasOwnIdentity(screen.labels)} vpnDetail=${SystemScreenGuard.isOwnVpnDetail(name, screen.labels)} labels=${screen.labels.size}")
             if (SystemScreenGuard.isForeignDetailPage(name, screen.labels, screen.detailTitles)) lastOwnPageAt = 0L
-            else if ((SystemScreenGuard.isSettingsPackage(name) || SystemScreenGuard.isInstallerPackage(name)) &&
-                SystemScreenGuard.hasOwnIdentity(screen.labels)) lastOwnPageAt = now
+            else if ((SystemScreenGuard.isSettingsPackage(name) || SystemScreenGuard.isInstallerPackage(name) ||
+                    SystemScreenGuard.isPlayStore(name)) && SystemScreenGuard.hasOwnIdentity(screen.labels)) lastOwnPageAt = now
             // Another VPN can only start after Android's "Connection request" prompt. Refusing
             // that prompt for every app except SafeNest closes the simplest bypass.
             if (guardActive && GuardPreferences.blocksVpnApps(this) &&
                 SystemScreenGuard.blocksForeignVpnConsent(name, screen.labels)) {
                 cancelControlScan()
                 hardExit(now, "vpn_consent", "SafeNest blocked another VPN from taking over the connection.")
+                return true
+            }
+            // SafeNest's battery choice page once it is Unrestricted: switching back to Optimized/Restricted would let
+            // battery savers stop the guard, so the page bounces like the own VPN page does once Always-on is on.
+            if (guardActive && GuardPreferences.isBatteryUnrestricted(this) &&
+                SystemScreenGuard.isOwnBatteryChoicePage(name, screen.labels)) {
+                cancelControlScan()
+                hardExit(now, "battery_page", "SafeNest's battery setting is locked during your protection period.")
+                return true
+            }
+            // Another user, guest mode, Second space or Private space would run without SafeNest.
+            if (guardActive && SystemScreenGuard.isUserSpaceScreen(name, screen.labels)) {
+                cancelControlScan()
+                hardExit(now, "user_space", "SafeNest blocks guest mode and other users during your protection period.")
                 return true
             }
             // SafeNest's own VPN page: open while Always-on is still off, so it can be switched

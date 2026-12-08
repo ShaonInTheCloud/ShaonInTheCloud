@@ -51,6 +51,7 @@ fun ProtectionSetupScreen(
     var guardConnected by remember { mutableStateOf(GuardPreferences.isServiceConnected()) }
     var unrestricted by remember { mutableStateOf(GuardPreferences.isBatteryUnrestricted(context)) }
     var blockVpns by remember { mutableStateOf(GuardPreferences.blocksVpnApps(context)) }
+    var shareFinds by remember { mutableStateOf(LearnedDirectory.sharesReports(context)) }
     var blockEncryptedDns by remember { mutableStateOf(GuardPreferences.blocksEncryptedDnsBypass(context)) }
     var selected by remember { mutableStateOf(GuardPreferences.getBlockedPackages(context)) }
     var health by remember { mutableStateOf(SafeNestVpnService.dnsHealth.get()) }
@@ -191,6 +192,18 @@ fun ProtectionSetupScreen(
             OutlinedButton(onClick = { openSettings(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }) { Text(t("Open network settings", "নেটওয়ার্ক সেটিংস খুলুন")) }
         }
 
+        SetupCard(t("Live detection", "লাইভ শনাক্তকরণ")) {
+            Text(t("SafeNest checks new websites and apps that are not on its list yet, on this phone and offline. It looks only at the name of a site or app, never at page content or your screen. Anything it is sure about is blocked and kept on this phone's list for good.", "SafeNest তালিকায় এখনো নেই এমন নতুন ওয়েবসাইট ও অ্যাপ এই ফোনেই, ইন্টারনেট ছাড়াই যাচাই করে। এটি শুধু সাইট বা অ্যাপের নাম দেখে, কখনো পেজের লেখা বা আপনার স্ক্রিন নয়। নিশ্চিত হলে সেটি ব্লক হয় এবং এই ফোনের তালিকায় স্থায়ীভাবে থাকে।"), fontSize = 12.sp)
+            Text(t("Found on this phone: ${LearnedDirectory.learnedDomains(context).size} websites, ${LearnedDirectory.learnedApps(context).size} apps", "এই ফোনে পাওয়া: ${LearnedDirectory.learnedDomains(context).size}টি ওয়েবসাইট, ${LearnedDirectory.learnedApps(context).size}টি অ্যাপ"), fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(t("Share new betting sites SafeNest finds", "SafeNest-এর খুঁজে পাওয়া নতুন বেটিং সাইট শেয়ার করুন"), modifier = Modifier.weight(1f), fontSize = 12.sp)
+                Switch(checked = shareFinds, onCheckedChange = { enabled ->
+                    LearnedDirectory.setShareReports(context, enabled); shareFinds = LearnedDirectory.sharesReports(context)
+                })
+            }
+            Text(t("When on, only the names the detector flags (for example jeetbuzz-bd.live, or an app's ID and name) are sent to the SafeNest team to check and add for every user. Your browsing history is never sent.", "চালু থাকলে শুধু শনাক্তকারী যে নামগুলো চিহ্নিত করে (যেমন jeetbuzz-bd.live, বা কোনো অ্যাপের ID ও নাম) সেগুলো SafeNest টিমের কাছে যাচাই করে সবার জন্য যোগ করতে পাঠানো হয়। আপনার ব্রাউজিং ইতিহাস কখনো পাঠানো হয় না।"), fontSize = 11.sp, color = SetupMuted)
+        }
+
         SetupCard(t("Choose apps to block", "ব্লক করার অ্যাপ বাছুন")) {
             Text(t("Ten known gambling package IDs are included automatically while app guard is enabled, including Krikya and Baji. Other APK versions may use different IDs. These automatic entries cannot be removed individually.", "অ্যাপ গার্ড চালু থাকলে Krikya ও Baji-সহ দশটি পরিচিত জুয়ার প্যাকেজ স্বয়ংক্রিয়ভাবে ব্লক হবে। অন্য APK সংস্করণের ID আলাদা হতে পারে। স্বয়ংক্রিয় তালিকার এন্ট্রি আলাদাভাবে সরানো যায় না।"), fontSize = 12.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -226,6 +239,12 @@ fun ProtectionSetupScreen(
         SetupCard(t("3. Keep protection running", "৩. সুরক্ষা চালু রাখুন")) {
             StatusLine(t("Battery optimization", "ব্যাটারি অপ্টিমাইজেশন"), if (unrestricted) t("Unrestricted", "সীমাহীন") else t("Check Android battery settings", "Android ব্যাটারি সেটিংস দেখুন"))
             OutlinedButton(onClick = { openSettings(GuardPreferences.batterySettingsIntent(context)) }) { Text(t("Open battery settings", "ব্যাটারি সেটিংস খুলুন")) }
+            // Xiaomi, Oppo/Realme, Vivo, Huawei, Samsung, Tecno/Infinix add their own background killer on top.
+            OemBackgroundSettings.page(context)?.let { oem ->
+                Text(t(oem.english, oem.bangla), fontSize = 12.sp)
+                OutlinedButton(onClick = { openSettings(oem.intent) }) { Text(t("Open phone maker settings", "ফোন নির্মাতার সেটিংস খুলুন")) }
+            }
+            Text(t("Also lock SafeNest in Recent apps if your phone offers it.", "ফোনে সুযোগ থাকলে Recent apps-এ SafeNest লক করে রাখুন।"), fontSize = 11.sp, color = SetupMuted)
             if (Build.VERSION.SDK_INT >= 33 && !notifications) OutlinedButton(onClick = { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text(t("Allow protection notifications", "সুরক্ষার বিজ্ঞপ্তি অনুমোদন করুন")) }
             StatusLine(t("Always-on VPN", "Always-on VPN"), if (Build.VERSION.SDK_INT < 29) t("Check Android VPN settings", "Android VPN সেটিংস দেখুন") else if (alwaysOn) t("On", "চালু") else t("Off", "বন্ধ"))
             Text(t("After both tests pass, enable Always-on in Android VPN settings and leave “Block connections without VPN” OFF.", "দুই পরীক্ষা সফল হলে Android VPN সেটিংসে Always-on চালু করুন এবং “Block connections without VPN” বন্ধ রাখুন।"), fontSize = 12.sp)

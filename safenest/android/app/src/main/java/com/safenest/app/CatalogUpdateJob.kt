@@ -9,7 +9,7 @@ import android.content.Context
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Periodic signed catalogue refresh only; never uploads browsing activity. */
+/** Periodic signed catalogue refresh, plus the user's opt-in detector reports (flagged names only, never browsing activity). */
 class CatalogUpdateJob : JobService() {
     private val generation = AtomicInteger(0)
     private val worker = Executors.newSingleThreadExecutor()
@@ -17,6 +17,8 @@ class CatalogUpdateJob : JobService() {
         val run = generation.incrementAndGet()
         worker.execute {
             val status = CatalogStore.refresh(applicationContext)
+            runCatching { IpCatalogStore.refresh(applicationContext) }
+            runCatching { LiveDetector.uploadReports(applicationContext) }
             if (generation.get() == run) jobFinished(params, status.lastError != null)
         }
         return true

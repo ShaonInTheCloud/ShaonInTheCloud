@@ -17,6 +17,12 @@ Deno.serve(async req=>{
  try{
   const current=await latest();if(!current)return json({error:'No signed release has been published'},503);
   const action=url.pathname.split('/').filter(Boolean).pop();
+  if(action==='ips'){
+   // Signed IP list (single addresses hosting several confirmed gambling sites); phones verify it with the pinned key.
+   const {data:ipRelease,error:ipError}=await db.from('ip_blocklist_versions').select('envelope,checksum').order('version',{ascending:false}).limit(1).maybeSingle();
+   if(ipError)throw Error('Unavailable');if(!ipRelease)return json({error:'No signed IP list has been published'},404);
+   return new Response(ipRelease.envelope,{headers:{...headers,'Content-Type':'application/octet-stream','Cache-Control':'public, max-age=300','ETag':'"'+ipRelease.checksum+'"'}});
+  }
   if(action==='catalog')return new Response(current.envelope,{headers:{...headers,'Content-Type':'application/octet-stream','Cache-Control':'public, max-age=60','ETag':'"'+current.checksum+'"'}});
   if(action==='check'){
    const raw=url.searchParams.get('domain')||'';if(raw.length>253||/[\s/:@?#\\]/.test(raw))return json({error:'Hostname required'},400);

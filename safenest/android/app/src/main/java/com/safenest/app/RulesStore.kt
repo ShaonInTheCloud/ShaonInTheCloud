@@ -105,13 +105,19 @@ object RulesStore {
         }
     }
 
-    fun isBlocked(context: Context, host: String): Boolean {
+    /**
+     * The directory first (lists, signed catalog, mirror rules, this phone's learned finds); only a name
+     * none of them knows goes to the live detector. [detect] is false for CNAME/alias targets, which are
+     * shared infrastructure rather than sites the user chose to open.
+     */
+    fun isBlocked(context: Context, host: String, detect: Boolean = true): Boolean {
         val rules = synchronized(this) {
             preferences(context)
             blockedCache ?: RuleCategory.entries.flatMap { get(context, it) }.toSet().also { blockedCache = it }
         }
         return DomainRules.isBlocked(host, rules) || BundledGamblingRules.isBlocked(context, host) || BypassDomains.isBlocked(context, host) ||
-            BlockedAppCatalog.isMirrorSite(context, host)
+            BlockedAppCatalog.isMirrorSite(context, host) ||
+            (detect && LiveDetector.blocksDomain(context, host))
     }
 
     fun matches(host: String, rule: String): Boolean = DomainRules.matches(host, rule)

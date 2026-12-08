@@ -81,6 +81,22 @@ public final class CatalogVerifierRegression {
         catch (IOException expected) { checks++; }
         byte[] rotated = sign((HEADER + ROWS).replace("revision:7", "revision:8"), wrong);
         check(CatalogVerifier.verifyUpdate(rotated, wrongPem, 7, NOW).revision == 8, "explicit new pin with increasing revision");
+        // Signed IP list: same key and envelope, separate header, single public addresses only.
+        String ipHead = "SAFENEST-IPS/1\nrevision:3\nissued-at:2026-09-28T09:00:00Z\nexpires-at:2026-10-28T09:00:00Z\n";
+        byte[] ips = sign(ipHead + "ip:2a01:4f8:1:2::3\nip:45.76.10.20\nip:5.9.100.1\n", key);
+        CatalogVerifier.IpSnapshot ipList = CatalogVerifier.verifyIpList(ips, pem, 2, NOW);
+        check(ipList.revision == 3 && ipList.addresses.size() == 3, "valid IP list accepted");
+        check((int) ipList.addresses.get(1)[1] == 32 && (int) ipList.addresses.get(0)[1] == 128, "single-address prefixes");
+        rejected(() -> CatalogVerifier.verifyIpList(ips, pem, 3, NOW), "IP list replay");
+        rejected(() -> CatalogVerifier.verifyIpList(ips, wrongPem, 0, NOW), "IP list under another key");
+        rejected(() -> CatalogVerifier.verifyIpList(valid, pem, 0, NOW), "a domain catalog used as an IP list");
+        rejected(() -> CatalogVerifier.verifyUpdate(ips, pem, 0, NOW), "an IP list used as a domain catalog");
+        for (String bad : new String[] {"ip:45.76.10.0/24\n", "ip:10.0.0.1\n", "ip:192.168.1.1\n", "ip:127.0.0.1\n",
+                "ip:fe80::1\n", "ip:999.1.1.1\n", "ip:b.example\n", "gambling:a.example\n", "ip:5.9.100.1\nip:45.76.10.20\n",
+                "ip:45.76.10.20\nip:45.76.10.20\n", "ip:45.76.10.20 # note\n"})
+            rejected(() -> CatalogVerifier.verifyIpList(sign(ipHead + bad, key), pem, 0, NOW), "bad IP row " + bad.trim());
+        rejected(() -> CatalogVerifier.verifyIpList(sign(ipHead.replace("2026-10-28", "2026-09-28T09:30:00Z".substring(0, 10)), key), pem, 0, NOW), "IP list with no validity");
+        rejected(() -> CatalogVerifier.verifyIpList(ips, pem, 0, Instant.parse("2026-11-01T00:00:00Z")), "expired IP list");
         System.out.println("CatalogVerifier regression: " + checks + " checks passed (real P-256 signatures)");
     }
 
