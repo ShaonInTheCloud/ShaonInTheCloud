@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="SafeNest">
+  <!-- SafeNest mark (2026): a nest bowl holding a round egg, with two rabbit ears rising behind it. -->
+  <rect width="120" height="120" rx="30" fill="#6E0A3C"/>
+  <path d="M44 62 C38 40 38 22 46 16 C54 12 58 30 57 58 Z" fill="#FF2E8A"/>
+  <path d="M63 58 C63 30 70 14 79 18 C87 23 83 42 75 62 Z" fill="#FF2E8A"/>
+  <path d="M48 52 C46 38 46 28 49 24 C52 22 53 36 53 52 Z" fill="#FFB8D6"/>
+  <path d="M67 52 C68 38 71 28 75 26 C78 27 76 38 72 52 Z" fill="#FFB8D6"/>
+  <circle cx="60" cy="70" r="15" fill="#FFF7FB"/>
+  <path d="M22 66 H98 C98 88 82 102 60 102 C38 102 22 88 22 66 Z" fill="#FFF7FB"/>
+  <path d="M30 76 C46 82 74 82 90 76 M34 87 C48 92 72 92 86 87" stroke="#6E0A3C" stroke-width="3.5" stroke-linecap="round" fill="none" opacity=".45"/>
+</svg>
