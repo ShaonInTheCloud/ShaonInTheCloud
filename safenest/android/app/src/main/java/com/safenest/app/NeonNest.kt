@@ -26,43 +26,44 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
- * SafeNest "Solid Neon" (same as the iPhone app): flat solid hot pink, solid orange and neon magenta on deep plum.
- * No gradients, no blurred glow.
+ * SafeNest app palette, matched to mysafenestbd.com: warm paper background, raspberry ink for text,
+ * hot pink for the one thing that matters most on a screen, butter for urgent help.
  */
-internal object Neon {
-    val Night = Color(0xFF0E0110)
-    val Plum = Color(0xFF1C0418)
-    val Raised = Color(0xFF2A0824)
-    val Glass = Color(0xFF1C0418)
-    val Pink = Color(0xFFFF1F8F)
-    val PinkSoft = Color(0xFFFF5CAE)
-    val Orange = Color(0xFFFF7A00)
-    val Magenta = Color(0xFFFF2EE6)
-    val Mint = Color(0xFF5CF2B2)
-    val Text = Color(0xFFFFFFFF)
-    val Muted = Color(0xFFC9A7BF)
-    val Edge = Color(0xFF3A0E33)
+internal object Brand {
+    val Paper = Color(0xFFFFF7FB)   // page background
+    val Card = Color(0xFFFFFFFF)    // cards and bars
+    val Blush = Color(0xFFFFE3EF)   // quiet tinted cards
+    val Line = Color(0xFFF6C9DD)    // borders and dividers
+    val Pink = Color(0xFFFF2E8A)    // hero card, active states
+    val Ink = Color(0xFF6E0A3C)     // all main text, primary buttons
+    val Muted = Color(0xFF8E4A6B)   // secondary text (5.6:1 on Paper)
+    val Accent = Color(0xFFB0105A)  // links and status values (6.4:1 on Paper)
+    val Butter = Color(0xFFFFD24D)  // help-now card
+    val Good = Color(0xFF0E7A4E)    // healthy status text
+    val Bad = Color(0xFFB3261E)     // errors
+    val Night = Color(0xFF2B0618)   // rare dark text on pink
 }
 
-/** Revolut-style type: Inter for text, Inter Tight for bold headings. Bangla falls back to the system Bangla font. */
-internal val NeonFont = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_tight_bold, FontWeight.Bold),
-    Font(R.font.inter_tight_extrabold, FontWeight.ExtraBold),
+/** Anek Bangla, the website's typeface: one family covers Bangla and Latin. ExtraBold is the condensed display cut. */
+internal val BrandFont = FontFamily(
+    Font(R.font.anek_regular, FontWeight.Normal),
+    Font(R.font.anek_semibold, FontWeight.SemiBold),
+    Font(R.font.anek_bold, FontWeight.Bold),
+    Font(R.font.anek_display, FontWeight.ExtraBold),
 )
-internal val NeonTypography: Typography = Typography().let { t ->
+internal val BrandTypography: Typography = Typography().let { t ->
     Typography(
-        displayLarge = t.displayLarge.copy(fontFamily = NeonFont), displayMedium = t.displayMedium.copy(fontFamily = NeonFont),
-        displaySmall = t.displaySmall.copy(fontFamily = NeonFont), headlineLarge = t.headlineLarge.copy(fontFamily = NeonFont),
-        headlineMedium = t.headlineMedium.copy(fontFamily = NeonFont), headlineSmall = t.headlineSmall.copy(fontFamily = NeonFont),
-        titleLarge = t.titleLarge.copy(fontFamily = NeonFont), titleMedium = t.titleMedium.copy(fontFamily = NeonFont),
-        titleSmall = t.titleSmall.copy(fontFamily = NeonFont), bodyLarge = t.bodyLarge.copy(fontFamily = NeonFont),
-        bodyMedium = t.bodyMedium.copy(fontFamily = NeonFont), bodySmall = t.bodySmall.copy(fontFamily = NeonFont),
-        labelLarge = t.labelLarge.copy(fontFamily = NeonFont), labelMedium = t.labelMedium.copy(fontFamily = NeonFont),
-        labelSmall = t.labelSmall.copy(fontFamily = NeonFont),
+        displayLarge = t.displayLarge.copy(fontFamily = BrandFont), displayMedium = t.displayMedium.copy(fontFamily = BrandFont),
+        displaySmall = t.displaySmall.copy(fontFamily = BrandFont), headlineLarge = t.headlineLarge.copy(fontFamily = BrandFont),
+        headlineMedium = t.headlineMedium.copy(fontFamily = BrandFont), headlineSmall = t.headlineSmall.copy(fontFamily = BrandFont),
+        titleLarge = t.titleLarge.copy(fontFamily = BrandFont), titleMedium = t.titleMedium.copy(fontFamily = BrandFont),
+        titleSmall = t.titleSmall.copy(fontFamily = BrandFont), bodyLarge = t.bodyLarge.copy(fontFamily = BrandFont),
+        bodyMedium = t.bodyMedium.copy(fontFamily = BrandFont, fontSize = 16.sp, lineHeight = 23.sp), bodySmall = t.bodySmall.copy(fontFamily = BrandFont, fontSize = 14.sp),
+        labelLarge = t.labelLarge.copy(fontFamily = BrandFont, fontSize = 16.sp, fontWeight = FontWeight.Bold), labelMedium = t.labelMedium.copy(fontFamily = BrandFont),
+        labelSmall = t.labelSmall.copy(fontFamily = BrandFont),
     )
 }
 
@@ -78,12 +79,12 @@ internal fun reducedMotion(): Boolean {
 /** Background: one flat solid colour (kept as a function so callers stay unchanged). */
 @Composable
 internal fun NeonAurora(@Suppress("UNUSED_PARAMETER") animate: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.background(Neon.Night))
+    Box(modifier.background(Brand.Paper))
 }
 
 /**
- * The Nest Orb, flat: solid hot-pink core with one gloss highlight, a solid orange segmented ring and a neon ring
- * turning in opposite directions. The core pulses while protection is on; everything turns plum when off.
+ * The Nest Orb, flat: pink core with one gloss highlight, a segmented pink ring and a raspberry ring
+ * turning in opposite directions. The core pulses while protection is on; everything fades to blush when off.
  */
 @Composable
 internal fun NestOrb(active: Boolean, size: Dp = 210.dp, modifier: Modifier = Modifier) {
@@ -91,9 +92,9 @@ internal fun NestOrb(active: Boolean, size: Dp = 210.dp, modifier: Modifier = Mo
     val transition = rememberInfiniteTransition(label = "orb")
     val spin = if (still) 0f else transition.animateFloat(0f, 360f, infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "spin").value
     val pulse = if (still || !active) 0f else transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse").value
-    val neon = if (active) Neon.Magenta else Color(0xFF4A2342)
-    val orange = if (active) Neon.Orange else Color(0xFF5A2A50)
-    val core = if (active) Neon.Pink else Color(0xFF3A1033)
+    val neon = if (active) Brand.Ink else Brand.Line
+    val orange = if (active) Brand.Pink else Brand.Blush
+    val core = if (active) Brand.Pink else Brand.Line
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().rotate(spin)) {
             val r = this.size.minDimension / 2 * 0.92f
@@ -114,13 +115,13 @@ internal fun NestOrb(active: Boolean, size: Dp = 210.dp, modifier: Modifier = Mo
 /** Solid hot-pink block for the one thing that matters most on a screen. */
 @Composable
 internal fun GlossCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(24.dp)).background(Neon.Pink).padding(22.dp), content = content)
+    Column(modifier.clip(RoundedCornerShape(24.dp)).background(Brand.Pink).padding(22.dp), content = content)
 }
 
 /** Status chip under the orb. */
 @Composable
 internal fun OrbStatus(text: String, good: Boolean) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Neon.Raised).padding(horizontal = 14.dp, vertical = 6.dp)) {
-        Text(text, color = if (good) Neon.Mint else Neon.Muted)
+    Box(Modifier.clip(RoundedCornerShape(50)).background(Brand.Blush).padding(horizontal = 14.dp, vertical = 6.dp)) {
+        Text(text, color = if (good) Brand.Good else Brand.Muted)
     }
 }

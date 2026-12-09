@@ -100,7 +100,7 @@ fun ManagedControlsDialog(
                 Text(t(
                     "For a phone enrolled with SafeNest as device owner. These Android policies make changes harder; they do not make the phone permanently impossible to reset or bypass.",
                     "ফোনে SafeNest-কে device owner হিসেবে নিবন্ধন করা থাকতে হবে। Android-এর এই নীতিগুলো পরিবর্তন কঠিন করে; ফোন রিসেট বা সুরক্ষা এড়িয়ে যাওয়া চিরতরে অসম্ভব করে না।"
-                ), fontSize = 12.sp)
+                ), fontSize = 15.sp)
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp))
                 if (current != null) {
                     Text(when {
@@ -109,7 +109,7 @@ fun ManagedControlsDialog(
                         current.active -> t("Legacy installation: existing controls have no recovery code. Apply repair to add one.", "পুরোনো সংস্করণ: বর্তমান নিয়ন্ত্রণে recovery code নেই। মেরামত প্রয়োগ করে কোড যোগ করুন।")
                         current.hasCode -> t("A saved administrator code exists. Verify it to apply controls.", "সংরক্ষিত administrator code আছে। নিয়ন্ত্রণ প্রয়োগ করতে যাচাই করুন।")
                         else -> t("Managed controls have not been applied. Set up a recovery code before continuing.", "পরিচালিত নিয়ন্ত্রণ প্রয়োগ করা হয়নি। এগোনোর আগে recovery code তৈরি করুন।")
-                    }, fontSize = 12.sp)
+                    }, fontSize = 15.sp)
                     if (current.owner) {
                         FilterChip(
                             selected = applying, enabled = !busy,
@@ -120,23 +120,23 @@ fun ManagedControlsDialog(
                             Text(t(
                                 "This applies always-on SafeNest without Lockdown; restricts VPN/Private DNS changes where supported; limits unknown-source installation; suspends detected VPN apps; blocks SafeNest uninstall; and applies supported Chrome policies. Existing settings are saved for recovery. Repair may roll back SafeNest policies if setup fails.",
                                 "এতে Lockdown ছাড়া SafeNest always-on হবে; সমর্থিত ফোনে VPN/Private DNS পরিবর্তন ও অজানা উৎসের ইনস্টল সীমিত হবে; শনাক্ত VPN অ্যাপ স্থগিত হবে; SafeNest আনইনস্টল বন্ধ হবে; এবং সমর্থিত Chrome নীতি প্রয়োগ হবে। পুনরুদ্ধারের জন্য আগের সেটিংস রাখা হবে। মেরামত ব্যর্থ হলে SafeNest নীতি ফিরিয়ে নেওয়া হতে পারে।"
-                            ), fontSize = 12.sp)
+                            ), fontSize = 15.sp)
                             Row(verticalAlignment = Alignment.Top) {
                                 Checkbox(checked = browsingTested, enabled = !busy, onCheckedChange = { browsingTested = it })
                                 Text(t(
                                     "I tested this build: a normal website loads and a website on my blocklist does not.",
                                     "এই সংস্করণে পরীক্ষা করেছি: সাধারণ ওয়েবসাইট খোলে এবং আমার ব্লক তালিকার ওয়েবসাইট খোলে না।"
-                                ), fontSize = 12.sp)
+                                ), fontSize = 15.sp)
                             }
                             if (!protectionRunning || !dnsHealthy || lockdown || !appGuardReady) Text(t(
                                 "Before applying: start protection, test normal DNS, grant Accessibility and enable app guard, and leave Block connections without VPN OFF.",
                                 "প্রয়োগের আগে: সুরক্ষা চালু করে সাধারণ DNS পরীক্ষা করুন, Accessibility ও অ্যাপ গার্ড চালু করুন, এবং ‘Block connections without VPN’ বন্ধ রাখুন।"
-                            ), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                            ), color = MaterialTheme.colorScheme.error, fontSize = 15.sp)
                         } else {
                             Text(t(
                                 "Release restores settings changed by SafeNest and resumes VPN apps it suspended. Blocking may then be easier to disable. Partial recovery keeps the code so you can retry.",
                                 "নিয়ন্ত্রণ সরালে SafeNest বদলানো সেটিংস ফিরবে এবং স্থগিত VPN অ্যাপ আবার চলবে। এরপর সুরক্ষা বন্ধ করা সহজ হতে পারে। পুনরুদ্ধার অসম্পূর্ণ হলে আবার চেষ্টা করার জন্য কোড রাখা হবে।"
-                            ), fontSize = 12.sp)
+                            ), fontSize = 15.sp)
                         }
                         if (current.hasCode || newCodeNeeded) {
                             OutlinedTextField(
@@ -160,15 +160,15 @@ fun ManagedControlsDialog(
                             Text(t(
                                 "Use a unique passphrase and keep a copy outside this phone, ideally with a trusted person. SafeNest stores a salted verifier, not a readable copy. A lost code cannot be shown or reset from this screen. The code is independent of payments or subscriptions.",
                                 "আলাদা একটি passphrase ব্যবহার করুন এবং এই ফোনের বাইরে কপি রাখুন—সম্ভব হলে বিশ্বস্ত কারও কাছে। SafeNest পড়া যায় এমন কোডের বদলে salted verifier রাখে। হারানো কোড এই স্ক্রিনে দেখা বা রিসেট করা যায় না। কোডের সঙ্গে পেমেন্ট বা সাবস্ক্রিপশনের সম্পর্ক নেই।"
-                            ), fontSize = 12.sp)
+                            ), fontSize = 15.sp)
                             Row(verticalAlignment = Alignment.Top) {
                                 Checkbox(checked = codeStored, enabled = !busy, onCheckedChange = { codeStored = it })
-                                Text(t("I saved the code safely and understand how recovery works.", "কোড নিরাপদে রেখেছি এবং পুনরুদ্ধারের নিয়ম বুঝেছি।"), fontSize = 12.sp)
+                                Text(t("I saved the code safely and understand how recovery works.", "কোড নিরাপদে রেখেছি এবং পুনরুদ্ধারের নিয়ম বুঝেছি।"), fontSize = 15.sp)
                             }
                         }
                     }
                 }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
+                message?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp) }
             }
         },
         confirmButton = {

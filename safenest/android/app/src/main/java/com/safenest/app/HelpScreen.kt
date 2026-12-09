@@ -26,43 +26,43 @@ fun HelpScreen(language: String, onBack: () -> Unit) {
         try { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text(t("‹ Back", "‹ ফিরে যান"), fontSize = 12.sp) }
-        Text(t("Help & support", "সাহায্য ও সহায়তা"), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text(t("‹ Back", "‹ ফিরে যান"), fontSize = 15.sp) }
+        Text(t("Help & support", "সাহায্য ও সহায়তা"), fontSize=36.sp,lineHeight=36.sp, fontWeight=FontWeight.ExtraBold)
         Text(t("Gambling problems are common and treatable. You do not have to deal with this alone.",
-            "জুয়ার সমস্যা খুবই সাধারণ এবং এর চিকিৎসা আছে। এটা একা সামলাতে হবে না।"), fontSize = 12.sp)
-        Text(t("Where are you?", "আপনি কোথায় আছেন?"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            "জুয়ার সমস্যা খুবই সাধারণ এবং এর চিকিৎসা আছে। এটা একা সামলাতে হবে না।"), fontSize = 15.sp)
+        Text(t("Where are you?", "আপনি কোথায় আছেন?"), fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             HelpContent.regions.forEach { (code, name) ->
-                FilterChip(selected = region == code, onClick = { region = code }, label = { Text(name.of(language), fontSize = 11.sp) })
+                FilterChip(selected = region == code, onClick = { region = code }, label = { Text(name.of(language), fontSize = 14.sp) })
             }
         }
         HelpContent.sections(region).forEachIndexed { index, section ->
-            Surface(shape = RoundedCornerShape(18.dp), color = if (index == 0) Neon.Pink else Neon.Plum) {
+            Surface(shape = RoundedCornerShape(18.dp), color = if (index == 0) Brand.Pink else Brand.Card) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(section.title.of(language), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    section.body?.let { Text(it.of(language), fontSize = 12.sp) }
+                    section.body?.let { Text(it.of(language), fontSize = 15.sp) }
                     section.contacts.forEach { c ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = Neon.Night, modifier = Modifier.fillMaxWidth().clickable { open(c) }) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = Brand.Paper, modifier = Modifier.fillMaxWidth().clickable { open(c) }) {
                             Column(Modifier.padding(12.dp)) {
                                 Row {
                                     Text(c.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                    Text(if (c.tel != null) t("Call ${c.tel}", "কল ${c.tel}") else t("Open ›", "খুলুন ›"), fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold, color = Neon.PinkSoft)
+                                    Text(if (c.tel != null) t("Call ${c.tel}", "কল ${c.tel}") else t("Open ›", "খুলুন ›"), fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold, color = Brand.Accent)
                                 }
-                                Text(c.detail.of(language), fontSize = 11.sp, color = Neon.Muted)
+                                Text(c.detail.of(language), fontSize = 14.sp, color = Brand.Muted)
                             }
                         }
                     }
                 }
             }
         }
-        Surface(shape = RoundedCornerShape(18.dp), color = Neon.Raised) {
+        Surface(shape = RoundedCornerShape(18.dp), color = Brand.Blush) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(t("Steps that help", "যে পদক্ষেপগুলো সাহায্য করে"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                HelpContent.steps.forEachIndexed { i, step -> Text("${i + 1}. ${step.of(language)}", fontSize = 12.sp) }
+                HelpContent.steps.forEachIndexed { i, step -> Text("${i + 1}. ${step.of(language)}", fontSize = 15.sp) }
             }
         }
         Text(t("SafeNest is not a medical or crisis service. Numbers checked October 2026; hours can change.",
-            "SafeNest কোনো চিকিৎসা বা জরুরি সেবা নয়। নম্বরগুলো অক্টোবর ২০২৬-এ যাচাই করা; সময় বদলাতে পারে।"), fontSize = 10.sp, color = Neon.Muted)
+            "SafeNest কোনো চিকিৎসা বা জরুরি সেবা নয়। নম্বরগুলো অক্টোবর ২০২৬-এ যাচাই করা; সময় বদলাতে পারে।"), fontSize = 13.sp, color = Brand.Muted)
     }
 }

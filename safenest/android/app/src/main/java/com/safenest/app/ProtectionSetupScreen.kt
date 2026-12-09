@@ -27,9 +27,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val SetupInk = Neon.Text
-private val SetupPurple = Neon.PinkSoft
-private val SetupMuted = Neon.Muted
+private val SetupInk = Brand.Ink
+private val SetupPurple = Brand.Accent
+private val SetupMuted = Brand.Muted
 
 @Composable
 fun ProtectionSetupScreen(
@@ -128,9 +128,8 @@ fun ProtectionSetupScreen(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(t("SET UP SAFENEST", "SAFENEST সেটআপ"), fontSize = 10.sp, color = SetupMuted)
-        Text(t("Protection you can check.", "সুরক্ষা নিজেই যাচাই করুন।"), fontSize = 25.sp, color = SetupInk, fontWeight = FontWeight.Bold)
-        Text(if (LocalTestSession.enabled) t("Complete each permission yourself. For SafeNest Test: review the test guard, enable Accessibility, return here, then start and approve VPN access.", "প্রতিটি অনুমতি নিজে দিন। SafeNest Test-এ গার্ডে সম্মতি, Accessibility চালু, তারপর ফিরে পরীক্ষা চালু ও VPN অনুমতি দিন।") else t("Complete each permission yourself. DNS filtering and app guard work independently.", "প্রতিটি অনুমতি নিজে দিন। DNS ফিল্টার ও অ্যাপ গার্ড আলাদাভাবে কাজ করে।"), fontSize = 12.sp, color = SetupMuted)
+        Text(t("Protection you can check.", "সুরক্ষা নিজেই যাচাই করুন।"), fontSize = 36.sp, lineHeight = 36.sp, color = SetupInk, fontWeight = FontWeight.ExtraBold)
+        Text(if (LocalTestSession.enabled) t("Complete each permission yourself. For SafeNest Test: review the test guard, enable Accessibility, return here, then start and approve VPN access.", "প্রতিটি অনুমতি নিজে দিন। SafeNest Test-এ গার্ডে সম্মতি, Accessibility চালু, তারপর ফিরে পরীক্ষা চালু ও VPN অনুমতি দিন।") else t("Complete each permission yourself. DNS filtering and app guard work independently.", "প্রতিটি অনুমতি নিজে দিন। DNS ফিল্টার ও অ্যাপ গার্ড আলাদাভাবে কাজ করে।"), fontSize = 15.sp, color = SetupMuted)
 
         SetupCard(t("Live protection status", "সুরক্ষার বর্তমান অবস্থা")) {
             StatusLine(t("DNS service", "DNS সেবা"), if (running) t("Running", "চালু") else t("Stopped", "বন্ধ"))
@@ -139,7 +138,7 @@ fun ProtectionSetupScreen(
                 "strict-private-dns" -> t("Your strict Private DNS", "আপনার নির্দিষ্ট Private DNS")
                 else -> t("Not connected", "সংযুক্ত নয়")
             })
-            if (vpnTakenOver) Text(t("Another VPN has taken over. SafeNest cannot filter its traffic on this personal phone. Restore SafeNest VPN permission and test again.", "অন্য VPN চালু হয়েছে। ব্যক্তিগত ফোনে SafeNest তার ট্রাফিক ফিল্টার করতে পারে না। SafeNest VPN অনুমতি ফিরিয়ে আবার পরীক্ষা করুন।"), fontSize = 12.sp, color = Color(0xFFFF5C7A))
+            if (vpnTakenOver) Text(t("Another VPN has taken over. SafeNest cannot filter its traffic on this personal phone. Restore SafeNest VPN permission and test again.", "অন্য VPN চালু হয়েছে। ব্যক্তিগত ফোনে SafeNest তার ট্রাফিক ফিল্টার করতে পারে না। SafeNest VPN অনুমতি ফিরিয়ে আবার পরীক্ষা করুন।"), fontSize = 15.sp, color = Color(0xFFFF5C7A))
             StatusLine(t("Allowed-site DNS", "স্বাভাবিক সাইটের DNS"), when {
                 lockdown -> t("Lockdown conflicts with this build", "Lockdown এই সংস্করণের সাথে সামঞ্জস্যপূর্ণ নয়")
                 !running -> t("Not running", "চালু নেই")
@@ -161,23 +160,23 @@ fun ProtectionSetupScreen(
                 !guardEnabled || !accessEnabled || !guardConnected -> t("Selected; app guard is not connected", "নির্বাচিত; অ্যাপ গার্ড সংযুক্ত নয়")
                 else -> t("Active for visible detected apps", "দৃশ্যমান শনাক্ত অ্যাপে সক্রিয়")
             })
-            if (guardEnabled && !running) Text(t("The DNS filter is off. The UI guard can recognize some blocked addresses, but network filtering is not running.", "DNS ফিল্টার বন্ধ। UI গার্ড কিছু ব্লক ঠিকানা চিনতে পারে, কিন্তু নেটওয়ার্ক ফিল্টার চলছে না।"), fontSize = 11.sp, color = Neon.Orange)
-            if (lockdown) Text(t("Turn OFF “Block connections without VPN” in Android VPN settings. This version filters DNS and does not relay all internet traffic.", "Android VPN সেটিংসে “Block connections without VPN” বন্ধ করুন। এই সংস্করণ DNS ফিল্টার করে, সব ইন্টারনেট ট্রাফিক বহন করে না।"), fontSize = 12.sp, color = Color(0xFFFF5C7A))
-            if (error.isNotBlank()) Text(t("Diagnostic: ", "ত্রুটির তথ্য: ") + error, fontSize = 11.sp, color = Color(0xFFFF5C7A))
+            if (guardEnabled && !running) Text(t("The DNS filter is off. The UI guard can recognize some blocked addresses, but network filtering is not running.", "DNS ফিল্টার বন্ধ। UI গার্ড কিছু ব্লক ঠিকানা চিনতে পারে, কিন্তু নেটওয়ার্ক ফিল্টার চলছে না।"), fontSize = 14.sp, color = Brand.Bad)
+            if (lockdown) Text(t("Turn OFF “Block connections without VPN” in Android VPN settings. This version filters DNS and does not relay all internet traffic.", "Android VPN সেটিংসে “Block connections without VPN” বন্ধ করুন। এই সংস্করণ DNS ফিল্টার করে, সব ইন্টারনেট ট্রাফিক বহন করে না।"), fontSize = 15.sp, color = Color(0xFFFF5C7A))
+            if (error.isNotBlank()) Text(t("Diagnostic: ", "ত্রুটির তথ্য: ") + error, fontSize = 14.sp, color = Color(0xFFFF5C7A))
         }
 
         SetupCard(t("1. App guard and Accessibility", "১. অ্যাপ গার্ড ও Accessibility")) {
-            Text(appGuardDisclosure(language), fontSize = 12.sp)
+            Text(appGuardDisclosure(language), fontSize = 15.sp)
             if (!guardEnabled || (LocalTestSession.enabled && !GuardPreferences.hasTestControlConsent(context))) Button(enabled = ProtectionCommitment.hasVerifiedAccess(context), onClick = { showConsent = true }) { Text(if(LocalTestSession.enabled)t("Review and enable test guard", "টেস্ট গার্ড পড়ে চালু করুন")else t("Review and enable app guard", "বিস্তারিত পড়ে অ্যাপ গার্ড চালু করুন")) }
             if (guardEnabled && !accessEnabled) Button(onClick = { openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text(t("Grant Accessibility permission", "Accessibility অনুমতি দিন")) }
-            Text(t("Detection depends on Android permissions and app visibility. This service does not decrypt VPN traffic or provide complete proxy coverage.", "শনাক্তকরণ Android-এর অনুমতি ও অ্যাপ দৃশ্যমানতার ওপর নির্ভর করে। এই সেবা VPN ট্রাফিকের এনক্রিপশন খোলে না এবং সব প্রক্সি নিয়ন্ত্রণ করে না।"), fontSize = 11.sp, color = SetupMuted)
+            Text(t("Detection depends on Android permissions and app visibility. This service does not decrypt VPN traffic or provide complete proxy coverage.", "শনাক্তকরণ Android-এর অনুমতি ও অ্যাপ দৃশ্যমানতার ওপর নির্ভর করে। এই সেবা VPN ট্রাফিকের এনক্রিপশন খোলে না এবং সব প্রক্সি নিয়ন্ত্রণ করে না।"), fontSize = 14.sp, color = SetupMuted)
         }
 
         SetupCard(t("2. Website filtering", "২. ওয়েবসাইট ফিল্টার")) {
-            Text(t("Your domain lists include gambling, adult content and custom sites. Subdomains are included. Test normal browsing before enabling Always-on.", "জুয়া, প্রাপ্তবয়স্ক ও নিজের তালিকার ডোমেইন এবং সাবডোমেইন ব্লক হবে। Always-on চালুর আগে সাধারণ ব্রাউজিং পরীক্ষা করুন।"), fontSize = 12.sp)
+            Text(t("Your domain lists include gambling, adult content and custom sites. Subdomains are included. Test normal browsing before enabling Always-on.", "জুয়া, প্রাপ্তবয়স্ক ও নিজের তালিকার ডোমেইন এবং সাবডোমেইন ব্লক হবে। Always-on চালুর আগে সাধারণ ব্রাউজিং পরীক্ষা করুন।"), fontSize = 15.sp)
             if (!running) Button(onClick = onStart) { Text(if(LocalTestSession.enabled)t("Start local test", "ফোনে পরীক্ষা চালু করুন")else if (ProtectionCommitment.hasVerifiedAccess(context)) t("Start protection", "সুরক্ষা চালু করুন") else t("Verify trial or subscription first", "আগে ট্রায়াল বা সাবস্ক্রিপশন যাচাই করুন")) }
             OutlinedButton(onClick = onTestInternet) { Text(t("Open example.com to test", "example.com খুলে পরীক্ষা করুন")) }
-            Text(t("Add example.org to My list, then open it and check Last filtered DNS request above. A saved rule without a recorded request means the browser may be using cache or bypassing this DNS filter. Existing connections can keep working; close the tab or browser and retry. Confirm example.com still loads.", "আমার তালিকায় example.org যোগ করে খুলুন এবং উপরের সর্বশেষ ব্লক করা DNS অনুরোধ দেখুন। অনুরোধ না এলে ব্রাউজারের ক্যাশ বা ভিন্ন DNS পথ ব্যবহৃত হতে পারে। পুরনো সংযোগ চলতে পারে; ট্যাব বা ব্রাউজার বন্ধ করে আবার চেষ্টা করুন। example.com চালু থাকে কি না দেখুন।"), fontSize = 11.sp, color = SetupMuted)
+            Text(t("Add example.org to My list, then open it and check Last filtered DNS request above. A saved rule without a recorded request means the browser may be using cache or bypassing this DNS filter. Existing connections can keep working; close the tab or browser and retry. Confirm example.com still loads.", "আমার তালিকায় example.org যোগ করে খুলুন এবং উপরের সর্বশেষ ব্লক করা DNS অনুরোধ দেখুন। অনুরোধ না এলে ব্রাউজারের ক্যাশ বা ভিন্ন DNS পথ ব্যবহৃত হতে পারে। পুরনো সংযোগ চলতে পারে; ট্যাব বা ব্রাউজার বন্ধ করে আবার চেষ্টা করুন। example.com চালু থাকে কি না দেখুন।"), fontSize = 14.sp, color = SetupMuted)
         }
 
         SetupCard(t("Private DNS and browser settings", "Private DNS ও ব্রাউজার সেটিংস")) {
@@ -188,51 +187,51 @@ fun ProtectionSetupScreen(
                 "strict-unvalidated" -> t("Custom provider is not validated", "নিজের DNS সেবাদাতা যাচাই হয়নি")
                 else -> t("Unknown — start the filter and check settings", "অজানা — ফিল্টার চালু করে সেটিংস দেখুন")
             })
-            Text(t("System Private DNS and a browser's Secure DNS are different. Browser settings can bypass DNS lists. Check both using normal and blocked test sites. On Android 9 this version cannot forward a strict Private DNS provider safely; review the diagnostic before continuing.", "সিস্টেমের Private DNS এবং ব্রাউজারের Secure DNS আলাদা। ব্রাউজারের সেটিংস DNS তালিকা এড়াতে পারে। সাধারণ ও ব্লক করা সাইট দিয়ে দুটিই পরীক্ষা করুন। Android 9-এ এই সংস্করণ নির্দিষ্ট Private DNS সেবা নিরাপদে ফরওয়ার্ড করতে পারে না; ত্রুটির তথ্য দেখুন।"), fontSize = 12.sp)
+            Text(t("System Private DNS and a browser's Secure DNS are different. Browser settings can bypass DNS lists. Check both using normal and blocked test sites. On Android 9 this version cannot forward a strict Private DNS provider safely; review the diagnostic before continuing.", "সিস্টেমের Private DNS এবং ব্রাউজারের Secure DNS আলাদা। ব্রাউজারের সেটিংস DNS তালিকা এড়াতে পারে। সাধারণ ও ব্লক করা সাইট দিয়ে দুটিই পরীক্ষা করুন। Android 9-এ এই সংস্করণ নির্দিষ্ট Private DNS সেবা নিরাপদে ফরওয়ার্ড করতে পারে না; ত্রুটির তথ্য দেখুন।"), fontSize = 15.sp)
             OutlinedButton(onClick = { openSettings(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }) { Text(t("Open network settings", "নেটওয়ার্ক সেটিংস খুলুন")) }
         }
 
         SetupCard(t("Live detection", "লাইভ শনাক্তকরণ")) {
-            Text(t("SafeNest checks new websites and apps that are not on its list yet, on this phone and offline. It looks only at the name of a site or app, never at page content or your screen. Anything it is sure about is blocked and kept on this phone's list for good.", "SafeNest তালিকায় এখনো নেই এমন নতুন ওয়েবসাইট ও অ্যাপ এই ফোনেই, ইন্টারনেট ছাড়াই যাচাই করে। এটি শুধু সাইট বা অ্যাপের নাম দেখে, কখনো পেজের লেখা বা আপনার স্ক্রিন নয়। নিশ্চিত হলে সেটি ব্লক হয় এবং এই ফোনের তালিকায় স্থায়ীভাবে থাকে।"), fontSize = 12.sp)
-            Text(t("Found on this phone: ${LearnedDirectory.learnedDomains(context).size} websites, ${LearnedDirectory.learnedApps(context).size} apps", "এই ফোনে পাওয়া: ${LearnedDirectory.learnedDomains(context).size}টি ওয়েবসাইট, ${LearnedDirectory.learnedApps(context).size}টি অ্যাপ"), fontSize = 12.sp)
+            Text(t("SafeNest checks new websites and apps that are not on its list yet, on this phone and offline. It looks only at the name of a site or app, never at page content or your screen. Anything it is sure about is blocked and kept on this phone's list for good.", "SafeNest তালিকায় এখনো নেই এমন নতুন ওয়েবসাইট ও অ্যাপ এই ফোনেই, ইন্টারনেট ছাড়াই যাচাই করে। এটি শুধু সাইট বা অ্যাপের নাম দেখে, কখনো পেজের লেখা বা আপনার স্ক্রিন নয়। নিশ্চিত হলে সেটি ব্লক হয় এবং এই ফোনের তালিকায় স্থায়ীভাবে থাকে।"), fontSize = 15.sp)
+            Text(t("Found on this phone: ${LearnedDirectory.learnedDomains(context).size} websites, ${LearnedDirectory.learnedApps(context).size} apps", "এই ফোনে পাওয়া: ${LearnedDirectory.learnedDomains(context).size}টি ওয়েবসাইট, ${LearnedDirectory.learnedApps(context).size}টি অ্যাপ"), fontSize = 15.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(t("Share new betting sites SafeNest finds", "SafeNest-এর খুঁজে পাওয়া নতুন বেটিং সাইট শেয়ার করুন"), modifier = Modifier.weight(1f), fontSize = 12.sp)
+                Text(t("Share new betting sites SafeNest finds", "SafeNest-এর খুঁজে পাওয়া নতুন বেটিং সাইট শেয়ার করুন"), modifier = Modifier.weight(1f), fontSize = 15.sp)
                 Switch(checked = shareFinds, onCheckedChange = { enabled ->
                     LearnedDirectory.setShareReports(context, enabled); shareFinds = LearnedDirectory.sharesReports(context)
                 })
             }
-            Text(t("When on, only the names the detector flags (for example jeetbuzz-bd.live, or an app's ID and name) are sent to the SafeNest team to check and add for every user. Your browsing history is never sent.", "চালু থাকলে শুধু শনাক্তকারী যে নামগুলো চিহ্নিত করে (যেমন jeetbuzz-bd.live, বা কোনো অ্যাপের ID ও নাম) সেগুলো SafeNest টিমের কাছে যাচাই করে সবার জন্য যোগ করতে পাঠানো হয়। আপনার ব্রাউজিং ইতিহাস কখনো পাঠানো হয় না।"), fontSize = 11.sp, color = SetupMuted)
+            Text(t("When on, only the names the detector flags (for example jeetbuzz-bd.live, or an app's ID and name) are sent to the SafeNest team to check and add for every user. Your browsing history is never sent.", "চালু থাকলে শুধু শনাক্তকারী যে নামগুলো চিহ্নিত করে (যেমন jeetbuzz-bd.live, বা কোনো অ্যাপের ID ও নাম) সেগুলো SafeNest টিমের কাছে যাচাই করে সবার জন্য যোগ করতে পাঠানো হয়। আপনার ব্রাউজিং ইতিহাস কখনো পাঠানো হয় না।"), fontSize = 14.sp, color = SetupMuted)
         }
 
         SetupCard(t("Choose apps to block", "ব্লক করার অ্যাপ বাছুন")) {
-            Text(t("Ten known gambling package IDs are included automatically while app guard is enabled, including Krikya and Baji. Other APK versions may use different IDs. These automatic entries cannot be removed individually.", "অ্যাপ গার্ড চালু থাকলে Krikya ও Baji-সহ দশটি পরিচিত জুয়ার প্যাকেজ স্বয়ংক্রিয়ভাবে ব্লক হবে। অন্য APK সংস্করণের ID আলাদা হতে পারে। স্বয়ংক্রিয় তালিকার এন্ট্রি আলাদাভাবে সরানো যায় না।"), fontSize = 12.sp)
+            Text(t("Ten known gambling package IDs are included automatically while app guard is enabled, including Krikya and Baji. Other APK versions may use different IDs. These automatic entries cannot be removed individually.", "অ্যাপ গার্ড চালু থাকলে Krikya ও Baji-সহ দশটি পরিচিত জুয়ার প্যাকেজ স্বয়ংক্রিয়ভাবে ব্লক হবে। অন্য APK সংস্করণের ID আলাদা হতে পারে। স্বয়ংক্রিয় তালিকার এন্ট্রি আলাদাভাবে সরানো যায় না।"), fontSize = 15.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(t("Block detected VPN apps", "শনাক্ত VPN অ্যাপ ব্লক করুন"), modifier = Modifier.weight(1f), fontSize = 12.sp)
+                Text(t("Block detected VPN apps", "শনাক্ত VPN অ্যাপ ব্লক করুন"), modifier = Modifier.weight(1f), fontSize = 15.sp)
                 Switch(checked = blockVpns, enabled = ProtectionCommitment.hasVerifiedAccess(context) && !ProtectionCommitment.isActive(context) && !managedActive, onCheckedChange = { enabled ->
                     if (enabled) { enableVpnAfterConsent = true; showConsent = true }
                     else { GuardPreferences.setBlockVpnApps(context, false); blockVpns = false }
                 })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(t("Block encrypted-DNS bypass names", "এনক্রিপ্টেড DNS এড়ানোর নাম ব্লক করুন"), modifier = Modifier.weight(1f), fontSize = 12.sp)
+                Text(t("Block encrypted-DNS bypass names", "এনক্রিপ্টেড DNS এড়ানোর নাম ব্লক করুন"), modifier = Modifier.weight(1f), fontSize = 15.sp)
                 Switch(checked = blockEncryptedDns, enabled = ProtectionCommitment.hasVerifiedAccess(context) && !ProtectionCommitment.isActive(context) && !managedActive, onCheckedChange = { enabled ->
                     GuardPreferences.setBlockEncryptedDnsBypass(context, enabled)
                     blockEncryptedDns = GuardPreferences.blocksEncryptedDnsBypass(context)
                 })
             }
-            Text(t("When on, SafeNest refuses lookups of well-known public encrypted-DNS resolver names and browser Secure DNS signal names, so browsers fall back to the filtered DNS. A Private DNS provider that uses one of these names may stop working. Apps that connect to a resolver by IP address are not covered.", "চালু থাকলে SafeNest পরিচিত পাবলিক এনক্রিপ্টেড DNS সার্ভার ও ব্রাউজারের Secure DNS সংকেতের নামের লুকআপ প্রত্যাখ্যান করে, ফলে ব্রাউজার ফিল্টার করা DNS-এ ফিরে আসে। এই নামগুলোর কোনোটি ব্যবহারকারী Private DNS সেবা কাজ বন্ধ করতে পারে। IP ঠিকানা দিয়ে সংযোগ করা অ্যাপ এর আওতায় নেই।"), fontSize = 11.sp, color = SetupMuted)
-            Text(t("Android visibility restrictions can hide some VPN apps. A VPN started through system settings may still replace SafeNest on a personal phone.", "Android-এর সীমাবদ্ধতায় কিছু VPN অ্যাপ দেখা নাও যেতে পারে। ব্যক্তিগত ফোনে সেটিংস থেকে চালু VPN SafeNest-কে বদলে দিতে পারে।"), fontSize = 11.sp, color = SetupMuted)
+            Text(t("When on, SafeNest refuses lookups of well-known public encrypted-DNS resolver names and browser Secure DNS signal names, so browsers fall back to the filtered DNS. A Private DNS provider that uses one of these names may stop working. Apps that connect to a resolver by IP address are not covered.", "চালু থাকলে SafeNest পরিচিত পাবলিক এনক্রিপ্টেড DNS সার্ভার ও ব্রাউজারের Secure DNS সংকেতের নামের লুকআপ প্রত্যাখ্যান করে, ফলে ব্রাউজার ফিল্টার করা DNS-এ ফিরে আসে। এই নামগুলোর কোনোটি ব্যবহারকারী Private DNS সেবা কাজ বন্ধ করতে পারে। IP ঠিকানা দিয়ে সংযোগ করা অ্যাপ এর আওতায় নেই।"), fontSize = 14.sp, color = SetupMuted)
+            Text(t("Android visibility restrictions can hide some VPN apps. A VPN started through system settings may still replace SafeNest on a personal phone.", "Android-এর সীমাবদ্ধতায় কিছু VPN অ্যাপ দেখা নাও যেতে পারে। ব্যক্তিগত ফোনে সেটিংস থেকে চালু VPN SafeNest-কে বদলে দিতে পারে।"), fontSize = 14.sp, color = SetupMuted)
             selected.sorted().forEach { pkg ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(apps.firstOrNull { it.packageName == pkg }?.label ?: pkg, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    Text(apps.firstOrNull { it.packageName == pkg }?.label ?: pkg, modifier = Modifier.weight(1f), fontSize = 15.sp)
                 }
             }
-            if (selected.isEmpty()) Text(t("No individual apps selected. Choose installed betting apps or another harmless app for your test.", "কোনো অ্যাপ বাছা হয়নি। ইনস্টল করা বেটিং অ্যাপ বা পরীক্ষার জন্য সাধারণ অ্যাপ বাছুন।"), fontSize = 12.sp)
+            if (selected.isEmpty()) Text(t("No individual apps selected. Choose installed betting apps or another harmless app for your test.", "কোনো অ্যাপ বাছা হয়নি। ইনস্টল করা বেটিং অ্যাপ বা পরীক্ষার জন্য সাধারণ অ্যাপ বাছুন।"), fontSize = 15.sp)
             OutlinedButton(onClick = { showPicker = true; refreshApps++ }) { Text(t("Choose installed apps", "ইনস্টল করা অ্যাপ বাছুন")) }
         }
 
         if (BuildConfig.MANAGED_CONTROLS && !ProtectionCommitment.isActive(context)) SetupCard(t("Device Administrator", "Device Administrator")) {
-            Text(t("Optional extra Android confirmation before removal. This is not Device Owner enrollment.", "সরানোর আগে Android-এর অতিরিক্ত নিশ্চিতকরণ। এটি Device Owner নিবন্ধন নয়।"), fontSize = 12.sp)
+            Text(t("Optional extra Android confirmation before removal. This is not Device Owner enrollment.", "সরানোর আগে Android-এর অতিরিক্ত নিশ্চিতকরণ। এটি Device Owner নিবন্ধন নয়।"), fontSize = 15.sp)
             if (!GuardPreferences.isAdminActive(context)) OutlinedButton(onClick = { openSettings(GuardPreferences.adminActivationIntent(context)) }) { Text(t("Enable Device Administrator", "Device Administrator চালু করুন")) }
         }
 
@@ -241,13 +240,13 @@ fun ProtectionSetupScreen(
             OutlinedButton(onClick = { openSettings(GuardPreferences.batterySettingsIntent(context)) }) { Text(t("Open battery settings", "ব্যাটারি সেটিংস খুলুন")) }
             // Xiaomi, Oppo/Realme, Vivo, Huawei, Samsung, Tecno/Infinix add their own background killer on top.
             OemBackgroundSettings.page(context)?.let { oem ->
-                Text(t(oem.english, oem.bangla), fontSize = 12.sp)
+                Text(t(oem.english, oem.bangla), fontSize = 15.sp)
                 OutlinedButton(onClick = { openSettings(oem.intent) }) { Text(t("Open phone maker settings", "ফোন নির্মাতার সেটিংস খুলুন")) }
             }
-            Text(t("Also lock SafeNest in Recent apps if your phone offers it.", "ফোনে সুযোগ থাকলে Recent apps-এ SafeNest লক করে রাখুন।"), fontSize = 11.sp, color = SetupMuted)
+            Text(t("Also lock SafeNest in Recent apps if your phone offers it.", "ফোনে সুযোগ থাকলে Recent apps-এ SafeNest লক করে রাখুন।"), fontSize = 14.sp, color = SetupMuted)
             if (Build.VERSION.SDK_INT >= 33 && !notifications) OutlinedButton(onClick = { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text(t("Allow protection notifications", "সুরক্ষার বিজ্ঞপ্তি অনুমোদন করুন")) }
             StatusLine(t("Always-on VPN", "Always-on VPN"), if (Build.VERSION.SDK_INT < 29) t("Check Android VPN settings", "Android VPN সেটিংস দেখুন") else if (alwaysOn) t("On", "চালু") else t("Off", "বন্ধ"))
-            Text(t("After both tests pass, enable Always-on in Android VPN settings and leave “Block connections without VPN” OFF.", "দুই পরীক্ষা সফল হলে Android VPN সেটিংসে Always-on চালু করুন এবং “Block connections without VPN” বন্ধ রাখুন।"), fontSize = 12.sp)
+            Text(t("After both tests pass, enable Always-on in Android VPN settings and leave “Block connections without VPN” OFF.", "দুই পরীক্ষা সফল হলে Android VPN সেটিংসে Always-on চালু করুন এবং “Block connections without VPN” বন্ধ রাখুন।"), fontSize = 15.sp)
             OutlinedButton(onClick = onVpnSettings) { Text(t("Open VPN settings", "VPN সেটিংস খুলুন")) }
         }
 
@@ -259,7 +258,7 @@ fun ProtectionSetupScreen(
                 !status.isDeviceOwner && status.adminActive -> t("Device Administrator is active, but this is still a personal installation. Android can offer Deactivate and uninstall or Disconnect. Enroll an eligible test device as Device Owner, then apply and verify managed controls.", "Device Administrator চালু, কিন্তু এটি এখনো ব্যক্তিগত ইনস্টলেশন। Android নিষ্ক্রিয় করে আনইনস্টল বা VPN বন্ধ করার সুযোগ দিতে পারে। উপযুক্ত পরীক্ষার ডিভাইস Device Owner হিসেবে নিবন্ধন করে নিয়ন্ত্রণ প্রয়োগ ও যাচাই করুন।")
                 !status.isDeviceOwner -> t("Personal mode: Android can disconnect or uninstall SafeNest. A payment or ordinary permission cannot grant Device Owner access.", "ব্যক্তিগত মোড: Android SafeNest বন্ধ বা আনইনস্টল করতে পারে। পেমেন্ট বা সাধারণ অনুমতি Device Owner অধিকার দেয় না।")
                 else -> t("Enrollment exists, but required controls are incomplete. Review and apply or repair managed controls.", "নিবন্ধন আছে, তবে প্রয়োজনীয় নিয়ন্ত্রণ অসম্পূর্ণ। পরিচালিত নিয়ন্ত্রণ পর্যালোচনা করে প্রয়োগ বা মেরামত করুন।")
-            }, fontSize = 12.sp)
+            }, fontSize = 15.sp)
             if (status != null) {
                 StatusLine(t("Device Owner", "Device Owner"), if (status.isDeviceOwner) t("Enrolled", "নিবন্ধিত") else t("Not enrolled", "নিবন্ধিত নয়"))
                 if (!status.isDeviceOwner) StatusLine(t("Ordinary Device Administrator", "সাধারণ Device Administrator"), if (status.adminActive) t("Active, but removable", "চালু, তবে সরানো যায়") else t("Not active", "চালু নয়"))
@@ -267,14 +266,14 @@ fun ProtectionSetupScreen(
                 StatusLine(t("VPN setting changes restricted", "VPN সেটিংস পরিবর্তন সীমিত"), if (status.vpnConfigRestricted) t("Confirmed", "নিশ্চিত") else t("Not confirmed", "নিশ্চিত নয়"))
                 StatusLine(t("SafeNest uninstall restricted", "SafeNest আনইনস্টল সীমিত"), if (status.uninstallBlocked) t("Confirmed", "নিশ্চিত") else t("Not confirmed", "নিশ্চিত নয়"))
                 StatusLine(t("Administrator recovery code", "প্রশাসকের পুনরুদ্ধার কোড"), if (recoveryConfigured) t("Configured", "নির্ধারিত") else t("Not configured", "নির্ধারিত নয়"))
-                status.error?.let { Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
+                status.error?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.error) }
             }
-            Text(t("Android can display SafeNest in VPN settings because website filtering uses Android VpnService. Device Owner controls may restrict changes after enrollment. Paid activation reads server-issued access; billing checkout remains pending.", "ওয়েবসাইট ফিল্টার Android VpnService ব্যবহার করে, তাই VPN সেটিংসে SafeNest দেখা যেতে পারে। Device Owner নিবন্ধনের পর সেটিংস পরিবর্তন সীমিত হতে পারে। পেমেন্ট চালু করা এখনো বাকি।"), fontSize = 11.sp, color = SetupMuted)
+            Text(t("Android can display SafeNest in VPN settings because website filtering uses Android VpnService. Device Owner controls may restrict changes after enrollment. Paid activation reads server-issued access; billing checkout remains pending.", "ওয়েবসাইট ফিল্টার Android VpnService ব্যবহার করে, তাই VPN সেটিংসে SafeNest দেখা যেতে পারে। Device Owner নিবন্ধনের পর সেটিংস পরিবর্তন সীমিত হতে পারে। পেমেন্ট চালু করা এখনো বাকি।"), fontSize = 14.sp, color = SetupMuted)
             OutlinedButton(onClick = { showEnrollment = true }) { Text(t("Device-owner setup guide", "Device Owner সেটআপ নির্দেশিকা")) }
             if (isOwner) OutlinedButton(onClick = onManaged) { Text(if (managedActive) t("Administrator support", "প্রশাসকের সহায়তা") else t("Apply managed controls", "পরিচালিত নিয়ন্ত্রণ প্রয়োগ")) }
             if (!removed && RemovalRules.canRemoveManagement(isOwner, ProtectionCommitment.isActive(context), managedActive)) {
                 Text(t("Your paid period has ended and Strong lock is released. You can remove SafeNest from this phone without a factory reset.",
-                    "আপনার পেইড মেয়াদ শেষ এবং শক্ত লক তুলে নেওয়া হয়েছে। ফ্যাক্টরি রিসেট ছাড়াই এই ফোন থেকে SafeNest সরাতে পারবেন।"), fontSize = 12.sp)
+                    "আপনার পেইড মেয়াদ শেষ এবং শক্ত লক তুলে নেওয়া হয়েছে। ফ্যাক্টরি রিসেট ছাড়াই এই ফোন থেকে SafeNest সরাতে পারবেন।"), fontSize = 15.sp)
                 OutlinedButton(onClick = { confirmRemoval = true }) { Text(t("Remove SafeNest from this phone", "এই ফোন থেকে SafeNest সরান")) }
             }
         }
@@ -301,9 +300,9 @@ fun ProtectionSetupScreen(
             dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text(t("Cancel", "বাতিল")) } }
         )
         if (BuildConfig.MANAGED_CONTROLS && isOwner && managedActive) SetupCard(t("Managed Chrome website rules", "পরিচালিত Chrome ওয়েবসাইট তালিকা")) {
-            if (chromePolicy.omittedDomains > 0) Text(t("Some rules exceed Android's managed Chrome policy limit; see the warning below.", "কিছু নিয়ম Android-এর পরিচালিত Chrome নীতির সীমা ছাড়িয়েছে; নিচের সতর্কতা দেখুন।"), fontSize = 12.sp)
-            Text(t("These rules cover navigation inside managed Chrome, independently of its DNS. They do not cover every browser, WebView, in-page request or already-open connection. Open chrome://policy in Chrome and verify URLBlocklist and DnsOverHttpsMode are applied.", "এই তালিকা পরিচালিত Chrome-এ ঠিকানা খোলার সময় DNS থেকে স্বাধীনভাবে কাজ করে। সব ব্রাউজার, WebView, পৃষ্ঠার ভেতরের অনুরোধ বা আগে খোলা সংযোগে প্রযোজ্য নয়। Chrome-এ chrome://policy খুলে URLBlocklist ও DnsOverHttpsMode যাচাই করুন।"), fontSize = 11.sp)
-            chromePolicy.warning?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            if (chromePolicy.omittedDomains > 0) Text(t("Some rules exceed Android's managed Chrome policy limit; see the warning below.", "কিছু নিয়ম Android-এর পরিচালিত Chrome নীতির সীমা ছাড়িয়েছে; নিচের সতর্কতা দেখুন।"), fontSize = 15.sp)
+            Text(t("These rules cover navigation inside managed Chrome, independently of its DNS. They do not cover every browser, WebView, in-page request or already-open connection. Open chrome://policy in Chrome and verify URLBlocklist and DnsOverHttpsMode are applied.", "এই তালিকা পরিচালিত Chrome-এ ঠিকানা খোলার সময় DNS থেকে স্বাধীনভাবে কাজ করে। সব ব্রাউজার, WebView, পৃষ্ঠার ভেতরের অনুরোধ বা আগে খোলা সংযোগে প্রযোজ্য নয়। Chrome-এ chrome://policy খুলে URLBlocklist ও DnsOverHttpsMode যাচাই করুন।"), fontSize = 14.sp)
+            chromePolicy.warning?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 15.sp) }
             OutlinedButton(enabled = !policyBusy, onClick = {
                 policyBusy = true
                 scope.launch {
@@ -314,7 +313,7 @@ fun ProtectionSetupScreen(
                 }
             }) { Text(t("Refresh managed browser rules", "পরিচালিত ব্রাউজারের তালিকা হালনাগাদ")) }
         }
-        if (message.isNotBlank()) Text(message, color = Color(0xFFFF5C7A), fontSize = 12.sp)
+        if (message.isNotBlank()) Text(message, color = Color(0xFFFF5C7A), fontSize = 15.sp)
         TextButton(onClick = onBack) { Text(t("Back to protection", "সুরক্ষায় ফিরুন")) }
     }
 
@@ -360,7 +359,7 @@ fun ProtectionSetupScreen(
 
 @Composable private fun StatusLine(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, fontSize = 11.sp, color = SetupMuted)
+        Text(label, fontSize = 14.sp, color = SetupMuted)
         Text(value, fontSize = 13.sp, color = SetupPurple, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -379,8 +378,8 @@ fun ProtectionSetupScreen(
                     Row(Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
                             Text(app.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text(app.packageName, fontSize = 9.sp)
-                            if (app.isVpn) Text("VPN", fontSize = 10.sp, color = SetupPurple)
+                            Text(app.packageName, fontSize = 12.sp)
+                            if (app.isVpn) Text("VPN", fontSize = 13.sp, color = SetupPurple)
                         }
                         TextButton(onClick = { onAdd(app.packageName) }, enabled = app.packageName !in selected) { Text(if (app.packageName in selected) t("Added", "যোগ হয়েছে") else t("Block", "ব্লক")) }
                     }
