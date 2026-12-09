@@ -107,7 +107,7 @@ private fun SafeNestStartup() {
 }
 
 @Composable
-private fun SafeNestTheme(content: @Composable () -> Unit) {
+internal fun SafeNestTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Brand.Ink, onPrimary = Color.White, primaryContainer = Brand.Blush, onPrimaryContainer = Brand.Ink,
         secondary = Brand.Pink, onSecondary = Brand.Night, secondaryContainer = Brand.Blush, onSecondaryContainer = Brand.Ink,
@@ -122,7 +122,7 @@ private fun SafeNestTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SafeNestApp() {
+internal fun SafeNestApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("safenest_app", Activity.MODE_PRIVATE) }
@@ -415,7 +415,7 @@ private fun SafeNestApp() {
     AnimatedVisibility(visible=toast.isNotBlank(),modifier=Modifier.fillMaxWidth().padding(bottom=156.dp)) { Snackbar(modifier=Modifier.padding(horizontal=18.dp),action={TextButton(onClick={toast=""}){Text("OK",color=BarInk)}}){Text(toast)} }
 }
 
-@Composable private fun HomeScreen(lang:String,active:Boolean,paid:Boolean,dnsState:String,lockdown:Boolean,checkins:Int,onToggle:()->Unit,onReset:()->Unit,onCheckin:()->Unit,onProtect:()->Unit,onRecover:()->Unit) {
+@Composable internal fun HomeScreen(lang:String,active:Boolean,paid:Boolean,dnsState:String,lockdown:Boolean,checkins:Int,onToggle:()->Unit,onReset:()->Unit,onCheckin:()->Unit,onProtect:()->Unit,onRecover:()->Unit) {
     val t={en:String,bn:String->s(lang,en,bn)}
     Text(t("A little space to breathe.","একটু স্বস্তির জায়গা।"),fontSize=44.sp,lineHeight=42.sp,fontWeight=FontWeight.ExtraBold,color=Ink,modifier=Modifier.padding(top=4.dp))
     Text(t("Small steps count. Showing up is one.","ছোট পদক্ষেপও গুরুত্বপূর্ণ। এখানে আসাই একটি পদক্ষেপ।"),fontSize=17.sp,color=SoftText,modifier=Modifier.padding(top=4.dp))
@@ -435,7 +435,7 @@ private fun SafeNestApp() {
     RecoveryDisclaimer(lang)
 }
 
-@Composable private fun ProtectionScreen(lang:String,active:Boolean,paid:Boolean,category:RuleCategory,onToggle:()->Unit,onCategory:(RuleCategory)->Unit,onAdd:()->Unit,onSetup:()->Unit,onCatalog:()->Unit,onImport:()->Unit){
+@Composable internal fun ProtectionScreen(lang:String,active:Boolean,paid:Boolean,category:RuleCategory,onToggle:()->Unit,onCategory:(RuleCategory)->Unit,onAdd:()->Unit,onSetup:()->Unit,onCatalog:()->Unit,onImport:()->Unit){
     val t={en:String,bn:String->s(lang,en,bn)}
     Text(t("Protection, your way.","আপনার মতো করে সুরক্ষা।"),fontSize=36.sp,lineHeight=36.sp,fontWeight=FontWeight.ExtraBold,color=Ink,modifier=Modifier.padding(top=4.dp))
     Text(t("Website rules run quietly in the background.","ওয়েবসাইটের নিয়ম ব্যাকগ্রাউন্ডে কাজ করে।"),fontSize=14.sp,color=SoftText,modifier=Modifier.padding(top=4.dp,bottom=6.dp))
@@ -454,7 +454,7 @@ private fun SafeNestApp() {
     Text(t("Starter domain examples are limited and not an up-to-date universal list. Custom DNS, encrypted DNS, direct IPs, in-app content and mirrors can reduce coverage. No browsing history is uploaded by this prototype.","প্রাথমিক ডোমেইনের তালিকা সীমিত এবং হালনাগাদ সর্বজনীন তালিকা নয়। Custom DNS, encrypted DNS, সরাসরি IP, অ্যাপের ভেতরের কনটেন্ট ও mirror সাইট সুরক্ষার বাইরে থাকতে পারে। এই প্রোটোটাইপ ব্রাউজিং ইতিহাস আপলোড করে না।"),fontSize=12.sp,color=SoftText,lineHeight=14.sp)
 }
 
-@Composable private fun RecoveryScreen(lang:String,onReset:()->Unit,onCheckin:()->Unit,checkins:Int,onHelp:()->Unit){ val t={en:String,bn:String->s(lang,en,bn)}
+@Composable internal fun RecoveryScreen(lang:String,onReset:()->Unit,onCheckin:()->Unit,checkins:Int,onHelp:()->Unit){ val t={en:String,bn:String->s(lang,en,bn)}
     val context= LocalContext.current
     val recoveryPrefs= remember { context.getSharedPreferences("safenest_recovery", Activity.MODE_PRIVATE) }
     var reflection by remember { mutableStateOf(recoveryPrefs.getString("reflection", "") ?: "") }
@@ -469,14 +469,14 @@ private fun SafeNestApp() {
     RecoveryDisclaimer(lang)
 }
 
-@Composable private fun InsightsScreen(lang:String,checkins:Int) {
+@Composable internal fun InsightsScreen(lang:String,checkins:Int) {
     val t={en:String,bn:String->s(lang,en,bn)}
     Text(t("Your own steps forward.","আপনার এগিয়ে চলা।"),fontSize=36.sp,lineHeight=36.sp,fontWeight=FontWeight.ExtraBold,color=Ink)
     StatCard(t("Check-ins","চেক-ইন"),"$checkins",t("Saved on this device","এই ডিভাইসে সংরক্ষিত"),Lilac,Modifier.fillMaxWidth())
     Text(t("Your check-ins stay on this device. SafeNest does not estimate money saved or uninterrupted protection days.","চেক-ইন এই ডিভাইসেই থাকে। SafeNest সাশ্রয় বা অবিচ্ছিন্ন সুরক্ষার সময় অনুমান করে না।"),fontSize=15.sp,color=SoftText)
 }
 
-@Composable private fun SettingsScreen(lang:String,active:Boolean,isOwner:Boolean,managedActive:Boolean,onLanguage:()->Unit,onVpnSettings:()->Unit,onSetup:()->Unit,onManaged:()->Unit){val t={en:String,bn:String->s(lang,en,bn)}
+@Composable internal fun SettingsScreen(lang:String,active:Boolean,isOwner:Boolean,managedActive:Boolean,onLanguage:()->Unit,onVpnSettings:()->Unit,onSetup:()->Unit,onManaged:()->Unit){val t={en:String,bn:String->s(lang,en,bn)}
     Text(t("Settings & privacy.","সেটিংস ও গোপনীয়তা।"),fontSize=36.sp,lineHeight=36.sp,fontWeight=FontWeight.ExtraBold,color=Ink,modifier=Modifier.padding(top=4.dp))
     Surface(shape=RoundedCornerShape(18.dp),color=Glass){Column(Modifier.padding(17.dp)){Text(t("Your preferences","আপনার পছন্দ"),fontSize=14.sp,fontWeight=FontWeight.Bold);HorizontalDivider(Modifier.padding(vertical=12.dp),color=Brand.Line);Row(verticalAlignment=Alignment.CenterVertically){Text(t("Interface language","ইন্টারফেসের ভাষা"),modifier=Modifier.weight(1f),fontSize=14.sp);TextButton(onClick=onLanguage){Text(t("English · বাংলা","বাংলা · English"),fontSize=13.sp)}};HorizontalDivider(color=Brand.Line);Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(t("VPN status","VPN-এর অবস্থা"),fontSize=14.sp);Text(if(active)t("DNS service running — see setup for health","DNS সেবা চলছে — অবস্থা সেটআপে দেখুন")else t("Not connected","সংযুক্ত নয়"),fontSize=12.sp,color=SoftText)};TextButton(onClick=onVpnSettings){Text(t("Android VPN settings ↗","Android VPN সেটিংস ↗"),fontSize=13.sp)}} } }
     run{val ctx=LocalContext.current;var region by remember{mutableStateOf(Region.current(ctx))}
