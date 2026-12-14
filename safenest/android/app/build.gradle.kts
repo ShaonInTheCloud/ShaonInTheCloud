@@ -23,14 +23,14 @@ android {
     productFlavors {
         create("play") {
             dimension = "distribution"
-            // Owner decision 2026-10-17: the Play build carries the full self-exclusion guard
-            // (uninstall/Settings/installer bounce) and Device Administrator, disclosed in-app.
-            buildConfigField("boolean", "ALLOW_SYSTEM_GUARD", "true")
+            // Consumer builds must leave Android recovery and removal controls available.
+            buildConfigField("boolean", "ALLOW_SYSTEM_GUARD", "false")
             buildConfigField("boolean", "MANAGED_CONTROLS", "true")
         }
         create("direct") {
             dimension = "distribution"
-            buildConfigField("boolean", "ALLOW_SYSTEM_GUARD", "true")
+            // Managed enrollment is separate; an ordinary install never intercepts Settings.
+            buildConfigField("boolean", "ALLOW_SYSTEM_GUARD", "false")
             buildConfigField("boolean", "MANAGED_CONTROLS", "true")
         }
         create("lab") {
