@@ -1,36 +1,35 @@
 package com.safenest.app
 
-import android.provider.Settings
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.material3.Typography
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-/**
- * SafeNest "Solid Neon" (same as the iPhone app): flat solid hot pink, solid orange and neon magenta on deep plum.
- * No gradients, no blurred glow.
- */
+/** Shared plum surfaces and brand accents. */
 internal object Neon {
     val Night = Color(0xFF0E0110)
     val Plum = Color(0xFF1C0418)
@@ -66,61 +65,99 @@ internal val NeonTypography: Typography = Typography().let { t ->
     )
 }
 
-/** True when Android's "Remove animations" accessibility setting is on. */
-@Composable
-internal fun reducedMotion(): Boolean {
-    val context = LocalContext.current
-    return remember {
-        try { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f } catch (_: Exception) { false }
-    }
-}
-
-/** Background: one flat solid colour (kept as a function so callers stay unchanged). */
-@Composable
-internal fun NeonAurora(@Suppress("UNUSED_PARAMETER") animate: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.background(Neon.Night))
-}
-
-/**
- * The Nest Orb, flat: solid hot-pink core with one gloss highlight, a solid orange segmented ring and a neon ring
- * turning in opposite directions. The core pulses while protection is on; everything turns plum when off.
+/** The title always describes the current service state. Only the decorative tint animates.
+ * Compose observes Android's animator duration scale; the app preference can also remove motion.
  */
 @Composable
-internal fun NestOrb(active: Boolean, size: Dp = 210.dp, modifier: Modifier = Modifier) {
-    val still = reducedMotion()
-    val transition = rememberInfiniteTransition(label = "orb")
-    val spin = if (still) 0f else transition.animateFloat(0f, 360f, infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "spin").value
-    val pulse = if (still || !active) 0f else transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse").value
-    val neon = if (active) Neon.Magenta else Color(0xFF4A2342)
-    val orange = if (active) Neon.Orange else Color(0xFF5A2A50)
-    val core = if (active) Neon.Pink else Color(0xFF3A1033)
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().rotate(spin)) {
-            val r = this.size.minDimension / 2 * 0.92f
-            drawCircle(neon, r, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(r * 2.2f, r * 0.7f))))
-        }
-        Canvas(Modifier.fillMaxSize().rotate(-spin)) {
-            val r = this.size.minDimension / 2 * 0.78f
-            drawCircle(orange, r, style = Stroke(8.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(r * 0.34f, r * 0.16f))))
-        }
-        Canvas(Modifier.fillMaxSize(0.56f).scale(1f + 0.06f * pulse)) {
-            val r = this.size.minDimension / 2
-            drawCircle(core, r)
-            drawOval(Color.White.copy(alpha = if (active) 0.9f else 0.25f), Offset(r * 0.5f, r * 0.34f), Size(r * 0.56f, r * 0.32f))
-        }
+internal fun ProtectionPanel(
+    language: String, active: Boolean, verified: Boolean, dnsState: String, lockdown: Boolean,
+    guided: Boolean, motion: Boolean, onSetup: () -> Unit, onDetails: () -> Unit,
+    onVpnSettings: () -> Unit, onTestInternet: () -> Unit
+) {
+    val t = { en: String, bn: String -> if (language == "bn") bn else en }
+    val step = GuidedProtectionState.resolve(active, verified, dnsState, lockdown)
+    val caption = when {
+        LocalTestSession.enabled -> t("Local test", "ফোনে পরীক্ষা")
+        step == GuidedProtectionState.VERIFY -> t("Step 1 of 2 · Your plan", "ধাপ ১/২ · আপনার প্ল্যান")
+        step == GuidedProtectionState.SETUP -> t("Step 2 of 2 · Android VPN", "ধাপ ২/২ · Android VPN")
+        else -> t("Website filtering", "ওয়েবসাইট ফিল্টার")
     }
-}
-
-/** Solid hot-pink block for the one thing that matters most on a screen. */
-@Composable
-internal fun GlossCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(24.dp)).background(Neon.Pink).padding(22.dp), content = content)
-}
-
-/** Status chip under the orb. */
-@Composable
-internal fun OrbStatus(text: String, good: Boolean) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Neon.Raised).padding(horizontal = 14.dp, vertical = 6.dp)) {
-        Text(text, color = if (good) Neon.Mint else Neon.Muted)
+    val (title, detail) = when (step) {
+        GuidedProtectionState.VERIFY -> t("Website filter is off", "ওয়েবসাইট ফিল্টার বন্ধ") to
+            t("Sign in to verify your plan. Then review the VPN permission for website filtering.",
+                "প্ল্যান যাচাই করতে সাইন ইন করুন। তারপর ওয়েবসাইট ফিল্টারের জন্য VPN অনুমতির বিস্তারিত দেখুন।")
+        GuidedProtectionState.SETUP -> if (LocalTestSession.enabled)
+            t("Website filter is off", "ওয়েবসাইট ফিল্টার বন্ধ") to
+                t("Review the test permissions before starting.", "পরীক্ষা শুরুর আগে অনুমতিগুলো দেখে নিন।")
+            else t("Set up website filtering", "ওয়েবসাইট ফিল্টার সেটআপ করুন") to
+                t("The filter is off. Review how it works, then approve the VPN request if Android asks. App Guard is optional.",
+                    "ফিল্টার বন্ধ আছে। কীভাবে কাজ করে দেখে নিন। তারপর Android চাইলে VPN অনুমতি দিন। অ্যাপ গার্ড ঐচ্ছিক।")
+        GuidedProtectionState.WAITING -> t("Waiting for a DNS lookup", "DNS অনুরোধের অপেক্ষায়") to
+            t("The filter has started. Open a website to check your connection. The VPN icon alone doesn’t confirm blocking.",
+                "ফিল্টার চালু হয়েছে। সংযোগ পরীক্ষা করতে একটি ওয়েবসাইট খুলুন। শুধু VPN আইকন দেখে ব্লক হয়েছে কি না বোঝা যায় না।")
+        GuidedProtectionState.ATTENTION -> t("Check your connection", "সংযোগ পরীক্ষা করুন") to
+            t("A DNS lookup failed. Check your internet connection and try browsing again.",
+                "একটি DNS অনুরোধ ব্যর্থ হয়েছে। ইন্টারনেট সংযোগ দেখে আবার ব্রাউজ করুন।")
+        GuidedProtectionState.LOCKDOWN -> t("Check Android VPN settings", "Android VPN সেটিংস দেখুন") to
+            t("This DNS filter doesn’t support “Block connections without VPN”. That setting can interrupt browsing.",
+                "এই DNS ফিল্টার “Block connections without VPN” সমর্থন করে না। এটি চালু থাকলে ব্রাউজিংয়ে সমস্যা হতে পারে।")
+        GuidedProtectionState.RUNNING -> t("Website filter running", "ওয়েবসাইট ফিল্টার চলছে") to
+            t("A DNS lookup succeeded. This doesn’t confirm that every browser or app is filtered.",
+                "একটি DNS অনুরোধ সফল হয়েছে। সব ব্রাউজার বা অ্যাপ ফিল্টার হচ্ছে, তা এতে নিশ্চিত হয় না।")
+    }
+    val action = when {
+        active && !guided -> t("View filter status", "ফিল্টারের অবস্থা দেখুন") to onDetails
+        step == GuidedProtectionState.VERIFY -> t("Verify access", "অ্যাক্সেস যাচাই করুন") to onSetup
+        step == GuidedProtectionState.SETUP -> t("Review setup", "সেটআপ দেখে নিন") to onSetup
+        step == GuidedProtectionState.LOCKDOWN -> t("Open Android VPN settings", "Android VPN সেটিংস খুলুন") to onVpnSettings
+        step == GuidedProtectionState.WAITING || step == GuidedProtectionState.ATTENTION ->
+            t("Test with example.com", "example.com খুলে পরীক্ষা করুন") to onTestInternet
+        else -> null
+    }
+    val (symbol, tint) = when (step) {
+        GuidedProtectionState.VERIFY -> Icons.Rounded.Person to Neon.PinkSoft
+        GuidedProtectionState.SETUP -> Icons.Rounded.Shield to Neon.PinkSoft
+        GuidedProtectionState.WAITING -> Icons.Rounded.Schedule to Color(0xFFA9CDFF)
+        GuidedProtectionState.ATTENTION, GuidedProtectionState.LOCKDOWN ->
+            Icons.Rounded.Warning to Color(0xFFFFC078)
+        GuidedProtectionState.RUNNING -> Icons.Rounded.CheckCircle to Neon.Mint
+    }
+    val glint by animateColorAsState(
+        targetValue = tint, animationSpec = if (motion) tween(300) else snap(), label = "Status highlight"
+    )
+    val card = RoundedCornerShape(28.dp)
+    val wash = Brush.linearGradient(listOf(
+        Color(0xFF451432), Neon.Raised, Color(0xFF1F091F)
+    ))
+    val edge = Brush.verticalGradient(listOf(Color(0x55FFD0E4), Color(0x14FFD0E4)))
+    Column(
+        Modifier.fillMaxWidth().clip(card).background(wash).border(1.dp, edge, card).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), glint, glint.copy(alpha = .74f))))
+                    .border(1.dp, Color.White.copy(alpha = .42f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(symbol, contentDescription = null, tint = Neon.Plum, modifier = Modifier.size(26.dp))
+            }
+            Text(caption, color = Color(0xFFFFD1E6), fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+        }
+        Text(title, color = Neon.Text, fontSize = 26.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
+        Text(detail, color = Color(0xFFF0D7E8), fontSize = 15.sp, lineHeight = 23.sp)
+        if (action != null) {
+            Button(
+                onClick = action.second, shape = RoundedCornerShape(17.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF92C9), contentColor = Neon.Night)
+            ) {
+                Text(action.first, textAlign = TextAlign.Center, fontSize = 16.sp, lineHeight = 23.sp,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }

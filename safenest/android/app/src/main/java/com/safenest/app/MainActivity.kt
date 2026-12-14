@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,8 +26,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -36,7 +37,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -122,7 +122,10 @@ private fun SafeNestApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("safenest_app", Activity.MODE_PRIVATE) }
-    var page by remember { mutableStateOf("home") }
+    var page by rememberSaveable { mutableStateOf("home") }
+    BackHandler(enabled = !LocalTestSession.enabled && page in setOf("guided", "account")) {
+        page = "home"
+    }
     var language by remember { mutableStateOf(prefs.getString("language", null) ?: Region.defaultLanguage(Region.current(context))) }
     var category by remember { mutableStateOf(RuleCategory.GAMBLING) }
     var protectionOn by remember { mutableStateOf(SafeNestVpnService.isRunning.get() && VpnService.prepare(context) == null) }
@@ -292,9 +295,17 @@ private fun SafeNestApp() {
         else if (ProtectionCommitment.hasVerifiedAccess(context)) page = "guided" else page = "account"
     }
 
+    fun openVpnSettings() {
+        try { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+        catch (_: Exception) { toast = t("Open Android Settings and search for VPN.", "Android সেটিংসে VPN খুঁজুন।") }
+    }
+    fun testInternet() {
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))) }
+        catch (_: Exception) { toast = t("No browser is available.", "ব্রাউজার পাওয়া যায়নি।") }
+    }
+
     var metalMotion by remember { mutableStateOf(prefs.getBoolean("metal_motion", true)) }
     Box(Modifier.fillMaxSize().background(Neon.Night)) {
-    NeonAurora(animate = metalMotion, modifier = Modifier.fillMaxSize())
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
@@ -329,7 +340,9 @@ private fun SafeNestApp() {
             }
         }
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding=PaddingValues(start=18.dp,end=18.dp,top=10.dp,bottom=20.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        // A setup step must not inherit the previous screen's scroll offset.
+        val scroll = key(page) { rememberLazyListState() }
+        LazyColumn(Modifier.fillMaxSize().padding(padding), state = scroll, contentPadding=PaddingValues(start=18.dp,end=18.dp,top=10.dp,bottom=20.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (LocalTestSession.enabled) TestBuildBanner(language, testActive,
@@ -339,11 +352,35 @@ private fun SafeNestApp() {
                     OutlinedButton(onClick={metalMotion=!metalMotion;prefs.edit().putBoolean("metal_motion",metalMotion).apply()}, modifier=Modifier.fillMaxWidth()) {
                         Icon(if(metalMotion)Icons.Rounded.PauseCircle else Icons.Rounded.PlayCircle, null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if(metalMotion)t("Pause background animation","ব্যাকগ্রাউন্ড অ্যানিমেশন থামান")else t("Play background animation","ব্যাকগ্রাউন্ড অ্যানিমেশন চালু করুন"))
+                        Text(if(metalMotion)t("Reduce status motion","অবস্থার অ্যানিমেশন কমান")else t("Animate status changes","অবস্থার অ্যানিমেশন চালু করুন"))
                     }
                 }
                 when(page) {
-                    "home" -> HomeScreen(language, protectionOn, paidAccess, dnsState, lockdown, checkins, onToggle={if(protectionOn)page=if(LocalTestSession.enabled)"protect" else "guided" else requestActivation()}, onReset={showReset=true}, onCheckin={showCheckin=true}, onProtect={page="protect"}, onRecover={page="recover"})
+                    "home", "guided" -> {
+                        val guided = page == "guided"
+                        ProtectionPanel(
+                            language = language, active = protectionOn, verified = paidAccess,
+                            dnsState = dnsState, lockdown = lockdown, guided = guided, motion = metalMotion,
+                            onSetup = {
+                                if (LocalTestSession.enabled || !paidAccess) requestActivation()
+                                else showActivationConfirm = true
+                            },
+                            onDetails = { page = if (LocalTestSession.enabled) "protect" else "guided" },
+                            onVpnSettings = { openVpnSettings() }, onTestInternet = { testInternet() }
+                        )
+                        if (guided) {
+                            if (protectionOn && paidAccess) {
+                                AppGuardStatus(language, guardReady) { showGuidedGuardConsent = true }
+                            }
+                            TextButton(onClick = { page = "setup" }, modifier = Modifier.fillMaxWidth()) {
+                                Text(t("Connection details and recovery", "সংযোগের বিস্তারিত ও পুনরুদ্ধার"),
+                                    color = Neon.PinkSoft, fontSize = 15.sp)
+                            }
+                        } else {
+                            HomeActions(language, checkins, onReset = { showReset = true },
+                                onCheckin = { showCheckin = true }, onProtect = { page = "protect" })
+                        }
+                    }
                     "protect" -> ProtectionScreen(language, protectionOn, paidAccess, category, onToggle={if(protectionOn)page=if(LocalTestSession.enabled)"setup" else "guided" else requestActivation()}, onCategory={category=it;refreshRules()}, onAdd={newDomain="";showAdd=true}, onSetup={page="setup"},onCatalog={page="catalog"},onImport={if(!importing)importRules.launch(arrayOf("application/json","text/json"))})
                     "account" -> if(LocalTestSession.enabled) TestLabScreen(language,
                         onStart={requestActivation()}, onSetup={page="setup"}, onRulesChanged={refreshRules()})
@@ -352,18 +389,11 @@ private fun SafeNestApp() {
                     "recover" -> RecoveryScreen(language, onReset={showReset=true}, onCheckin={showCheckin=true}, checkins=checkins, onHelp={page="help"})
                     "help" -> HelpScreen(language, onBack={page="recover"})
                     "insights" -> InsightsScreen(language,checkins)
-                    "guided" -> GuidedProtectionScreen(
-                        lang = language, active = protectionOn, verified = paidAccess,
-                        dnsState = dnsState, lockdown = lockdown, guardReady = guardReady,
-                        onVerify = { page = "account" },
-                        onActivate = { showActivationConfirm = true },
-                        onReviewAppGuard = { showGuidedGuardConsent = true },
-                        onVpnSettings = {
-                            try { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
-                            catch (_: Exception) { toast = t("Open Android Settings and search for VPN.", "Android সেটিংসে VPN খুঁজুন।") }
-                        }
+                    "setup" -> ProtectionSetupScreen(
+                        language, protectionOn, isOwner, managedActive, onStart = { requestActivation() },
+                        onTestInternet = { testInternet() }, onVpnSettings = { openVpnSettings() },
+                        onManaged = { showManagedConfirm = true }, onBack = { page = "protect" }
                     )
-                    "setup" -> ProtectionSetupScreen(language,protectionOn,isOwner,managedActive,onStart={requestActivation()},onTestInternet={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://example.com")))}catch(_:Exception){toast=t("No browser is available.","ব্রাউজার পাওয়া যায়নি।")}},onVpnSettings={try{context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))}catch(_:Exception){toast=t("Open Android Settings, then search for VPN.","Android সেটিংস খুলে VPN খুঁজুন।")}},onManaged={showManagedConfirm=true},onBack={page="protect"})
                     else -> SettingsScreen(language,protectionOn,isOwner,managedActive,onLanguage={language=if(language=="en")"bn" else "en";prefs.edit().putString("language",language).apply()},onVpnSettings={try{context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))}catch(_:Exception){page="setup"}},onSetup={page="setup"},onManaged={if(isOwner)showManagedConfirm=true else page="setup"})
                 }
                 }
@@ -384,7 +414,7 @@ private fun SafeNestApp() {
             Text(dnsFilterDisclosure(language), fontSize=12.sp)
             if(!LocalTestSession.enabled) {
                 Spacer(Modifier.height(10.dp))
-                Text(t("There is no in-app pause until the verified period expires. Android controls remain available in the Play build. Your period ends at ", "যাচাইকৃত মেয়াদ পর্যন্ত অ্যাপে বিরতি নেই। Play সংস্করণে Android-এর নিয়ন্ত্রণ ব্যবহার করা যায়। মেয়াদ শেষ: ")+java.time.Instant.ofEpochMilli(ProtectionCommitment.endsAt(context)).toString(), fontSize=12.sp)
+                Text(t("There is no in-app pause during your verified period. App Guard requires separate consent. Your period ends at ", "যাচাইকৃত মেয়াদে অ্যাপে বিরতি নেই। অ্যাপ গার্ডের জন্য আলাদা সম্মতি প্রয়োজন। মেয়াদ শেষ: ")+java.time.Instant.ofEpochMilli(ProtectionCommitment.endsAt(context)).toString(), fontSize=12.sp)
             }
         }},
         confirmButton={TextButton(onClick={showActivationConfirm=false;startProtection()}){Text(t("I agree — start protection","সম্মত — সুরক্ষা চালু করুন"))}},
@@ -436,64 +466,65 @@ private fun SafeNestApp() {
 }
 
 @Composable
-private fun GuidedProtectionScreen(
-    lang: String, active: Boolean, verified: Boolean, dnsState: String, lockdown: Boolean, guardReady: Boolean,
-    onVerify: () -> Unit, onActivate: () -> Unit, onReviewAppGuard: () -> Unit, onVpnSettings: () -> Unit
-) {
+private fun AppGuardStatus(lang: String, connected: Boolean, onReview: () -> Unit) {
     val t = { en: String, bn: String -> s(lang, en, bn) }
-    val step = GuidedProtectionState.resolve(active, verified, dnsState, lockdown)
-    val (title, detail) = when (step) {
-        GuidedProtectionState.VERIFY -> t("Verify your subscription", "সাবস্ক্রিপশন যাচাই করুন") to
-            t("Sign in to verify your plan before setting up website filtering.", "ওয়েবসাইট ফিল্টার সেটআপের আগে সাইন ইন করে প্ল্যান যাচাই করুন।")
-        GuidedProtectionState.SETUP -> t("Set up website filtering", "ওয়েবসাইট ফিল্টার সেটআপ করুন") to
-            t("Review how SafeNest filters websites, then approve the VPN permission if Android asks.", "SafeNest কীভাবে ওয়েবসাইট ফিল্টার করে দেখুন, তারপর Android চাইলে VPN অনুমতি দিন।")
-        GuidedProtectionState.WAITING -> t("Filter running · waiting for a lookup", "ফিল্টার চলছে · DNS অনুরোধের অপেক্ষায়") to
-            t("Open a website to check your connection. The VPN icon alone doesn’t confirm that a site was blocked.", "সংযোগ পরীক্ষা করতে একটি ওয়েবসাইট খুলুন। শুধু VPN আইকন দেখে বোঝা যায় না যে কোনো সাইট ব্লক হয়েছে।")
-        GuidedProtectionState.ATTENTION -> t("Filtering needs attention", "ফিল্টার পরীক্ষা করুন") to
-            t("A DNS lookup failed. Check your connection and try browsing again.", "একটি DNS অনুরোধ ব্যর্থ হয়েছে। সংযোগ দেখে আবার ব্রাউজ করুন।")
-        GuidedProtectionState.LOCKDOWN -> t("Check Android VPN settings", "Android VPN সেটিংস দেখুন") to
-            t("This DNS-only filter does not support Android’s Block connections without VPN option.", "এই DNS ফিল্টার VPN ছাড়া সংযোগ বন্ধ করার Android বিকল্পটি সমর্থন করে না।")
-        GuidedProtectionState.RUNNING -> t("Website filter running", "ওয়েবসাইট ফিল্টার চলছে") to
-            t("A DNS lookup succeeded. This does not confirm that every browser or app is filtered.", "একটি DNS অনুরোধ সফল হয়েছে। সব ব্রাউজার বা অ্যাপ ফিল্টার হচ্ছে, তা এতে নিশ্চিত হয় না।")
-    }
-    GlossCard(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(detail, fontSize = 13.sp, color = Color.White)
-            when (step) {
-                GuidedProtectionState.VERIFY -> Button(onClick = onVerify) { Text(t("Verify access", "অ্যাক্সেস যাচাই করুন")) }
-                GuidedProtectionState.SETUP -> Button(onClick = onActivate) { Text(t("Continue setup", "সেটআপ চালিয়ে যান")) }
-                GuidedProtectionState.LOCKDOWN -> Button(onClick = onVpnSettings) { Text(t("Open Android VPN settings", "Android VPN সেটিংস খুলুন")) }
-                else -> Unit
-            }
-            if (active && verified) {
-                if (guardReady) Text(t("App Guard connected", "অ্যাপ গার্ড সংযুক্ত"), color = Color.White, fontSize = 12.sp)
-                else TextButton(onClick = onReviewAppGuard) { Text(t("Review App Guard permission", "অ্যাপ গার্ডের অনুমতি দেখুন"), color = Color.White) }
+    Surface(shape = RoundedCornerShape(22.dp), color = Glass, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (connected) t("App Guard connected", "অ্যাপ গার্ড সংযুক্ত")
+                else t("App Guard not connected", "অ্যাপ গার্ড সংযুক্ত নয়"),
+                color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+            Text(t("App Guard uses Accessibility. Website filtering works separately.",
+                "অ্যাপ গার্ড Accessibility ব্যবহার করে। ওয়েবসাইট ফিল্টার আলাদাভাবে কাজ করে।"),
+                color = SoftText, fontSize = 15.sp, lineHeight = 22.sp)
+            if (!connected) {
+                OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(t("Review App Guard permission", "অ্যাপ গার্ডের অনুমতি দেখুন"), color = Neon.PinkSoft)
+                }
             }
         }
     }
 }
 
-@Composable private fun HomeScreen(lang:String,active:Boolean,paid:Boolean,dnsState:String,lockdown:Boolean,checkins:Int,onToggle:()->Unit,onReset:()->Unit,onCheckin:()->Unit,onProtect:()->Unit,onRecover:()->Unit) {
-    val t={en:String,bn:String->s(lang,en,bn)}
-    Text(t("YOUR SAFENEST","আপনার SAFENEST"),fontSize=9.sp,letterSpacing=1.1.sp,color=SoftText,fontWeight=FontWeight.Bold)
-    Text(t("A little space to breathe.","একটু স্বস্তির জায়গা।"),fontSize=29.sp,fontWeight=FontWeight.Bold,color=Ink,letterSpacing=(-1).sp,modifier=Modifier.padding(top=4.dp))
-    Text(t("Small steps count. Showing up is one.","ছোট পদক্ষেপও গুরুত্বপূর্ণ। এখানে আসাই একটি পদক্ষেপ।"),fontSize=13.sp,color=SoftText,modifier=Modifier.padding(top=4.dp))
-    Spacer(Modifier.height(3.dp))
-    Box(Modifier.fillMaxWidth(), contentAlignment=Alignment.Center) { NestOrb(active = active && dnsState == "ok" && !lockdown, size = 230.dp) }
-    GlossCard(Modifier.fillMaxWidth()) { Column {
-        Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.Shield,null,tint=Color(0xFFFFB7D4),modifier=Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(when { !active -> t("DNS FILTER IS OFF","DNS ফিল্টার বন্ধ"); lockdown -> t("CHECK VPN LOCKDOWN","VPN LOCKDOWN পরীক্ষা করুন"); dnsState == "failed" -> t("DNS NEEDS ATTENTION","DNS-এ সমস্যা আছে"); dnsState == "ok" -> t("DNS LOOKUP SUCCEEDED","DNS ঠিকানা পাওয়া গেছে"); else -> t("DNS AWAITING TEST","DNS পরীক্ষার অপেক্ষায়") },color=Color.White,fontSize=9.sp,letterSpacing=1.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Box(Modifier.size(8.dp).clip(CircleShape).background(if(active && dnsState=="ok" && !lockdown)Color(0xFF7DD1AA) else Color(0xFFFFC185))) }
-        Spacer(Modifier.height(12.dp))
-        Text(t("Breathe. You're choosing a safer moment.","শ্বাস নিন। নিরাপদ মুহূর্ত বেছে নিচ্ছেন।"), color=Color.White,fontSize=24.sp,lineHeight=30.sp,fontWeight=FontWeight.Bold)
-        Text(t("Your protection, one day at a time.","আপনার সুরক্ষা, প্রতিদিন একটু করে।"),color=Color(0xFFFFDDE8),fontSize=13.sp,lineHeight=18.sp,modifier=Modifier.padding(top=9.dp,bottom=16.dp))
-        TextButton(onClick=onProtect){Text(t("Protection details ↗","সুরক্ষার বিস্তারিত ↗"),color=Color(0xFFFFDDE8),fontSize=11.sp)}
-        Text(t("One day at a time. Keep going.","একদিন করে এগিয়ে চলুন।"),fontSize=9.sp,color=Color(0xFFBDBBCB))
-        Spacer(Modifier.height(16.dp)); Button(onClick=onToggle,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Glass,contentColor=Ink)){Text(if(active)t("Protection settings","সুরক্ষা সেটিংস")else if(paid)t("Start protection","সুরক্ষা চালু করুন")else t("Verify paid access","পেইড মেয়াদ যাচাই করুন"),fontWeight=FontWeight.Bold,fontSize=11.sp)}
-    } }
-    StatCard(t("CHECK-INS","চেক-ইন"),"$checkins",t("Saved on this device","এই ডিভাইসে সংরক্ষিত"),Lilac,Modifier.fillMaxWidth())
-    Surface(shape=RoundedCornerShape(18.dp),color=Mint,modifier=Modifier.fillMaxWidth().clickable{onReset()}){Column(Modifier.padding(18.dp)){Text(t("YOUR MOMENT","আপনার মুহূর্ত"),fontSize=9.sp,color=Violet,letterSpacing=1.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Text(t("The urge will pass. Give it a minute.","তাড়না চলে যাবে। একটু সময় দিন।"),fontSize=19.sp,fontWeight=FontWeight.Bold,color=Ink);Spacer(Modifier.height(10.dp));Button(onClick=onReset,shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.buttonColors(containerColor=Glass,contentColor=Ink)){Text(t("Start a 60-second reset ↗","৬০ সেকেন্ডের বিরতি নিন ↗"),fontSize=10.sp)} } }
-    Button(onClick=onCheckin,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Violet,contentColor=Color.White)){Text(t("＋  Log a check-in","＋  চেক-ইন লিখুন"),fontSize=11.sp)}
+@Composable
+private fun HomeActions(
+    lang: String, checkins: Int, onReset: () -> Unit, onCheckin: () -> Unit, onProtect: () -> Unit
+) {
+    val t = { en: String, bn: String -> s(lang, en, bn) }
+    val count = if (lang == "bn") java.text.NumberFormat.getIntegerInstance(java.util.Locale("bn")).format(checkins)
+        else checkins.toString()
+    Surface(shape = RoundedCornerShape(22.dp), color = Glass, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            HomeAction(Icons.Rounded.Favorite, t("Take a 60-second reset", "৬০ সেকেন্ডের বিরতি নিন"),
+                t("A moment to breathe", "একটু স্বস্তির সময়"), onReset)
+            HorizontalDivider(Modifier.padding(start = 56.dp), color = Neon.Edge)
+            HomeAction(Icons.Rounded.AddCircle, t("Log a check-in", "চেক-ইন লিখুন"),
+                t("$count saved on this device", "এই ফোনে ${count}টি সংরক্ষিত"), onCheckin)
+            HorizontalDivider(Modifier.padding(start = 56.dp), color = Neon.Edge)
+            HomeAction(Icons.Rounded.Shield, t("Protection details", "সুরক্ষার বিস্তারিত"),
+                t("Lists and permissions", "তালিকা ও অনুমতি"), onProtect)
+        }
+    }
     RecoveryDisclaimer(lang)
+}
+
+@Composable
+private fun HomeAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String, subtitle: String, onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = Neon.PinkSoft, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 23.sp)
+            Text(subtitle, color = SoftText, fontSize = 13.sp, lineHeight = 20.sp)
+        }
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = SoftText, modifier = Modifier.size(18.dp))
+    }
 }
 
 @Composable private fun ProtectionScreen(lang:String,active:Boolean,paid:Boolean,category:RuleCategory,onToggle:()->Unit,onCategory:(RuleCategory)->Unit,onAdd:()->Unit,onSetup:()->Unit,onCatalog:()->Unit,onImport:()->Unit){
