@@ -19,9 +19,12 @@ A green debug build is not a release. Record evidence against the exact APK inte
 | VPN granted, App Guard not granted or unavailable on this installer | Known synthetic blocked domain fails, benign control works, and the app explains that App Guard is not active. |
 | Optional App Guard granted after disclosure | A recognized harmless test fixture is blocked as expected; an ordinary app remains usable. |
 | Accessibility or VPN revoked in Android Settings | SafeNest does not bounce the system controls. Status reflects the actual change and ordinary browsing works after VPN disconnect. |
+| Ordinary Settings and recovery | A clean unmanaged install shows no enrollment, reset, or new Device Administrator prompt. Existing Android permissions can be removed normally. |
 | Android removal | App info and uninstall remain accessible; normal browsing continues after removal. |
-| Matching-signer update and restart | Existing app updates without removal, can resume setup, and accurately reports observed protection after restart. |
+| Matching-signer update and restart | Before updating the spare phone, save a throwaway support-note marker, a synthetic rule and language choice. Update without uninstalling; verify all three values survive and protection status is accurate after restart. Record the checks, not the note. |
 | English and Bangla | Key screens, disclosure, errors and recovery actions are readable; Android Back works; reduced motion does not prevent setup. |
+
+Support notes are stored on-device. If installers use different signers, stop the update test. Do not treat sign-in as a backup or advise uninstalling from a primary phone to make the installation work.
 
 If Android limits Accessibility for a browser-installed APK, record the exact message and expected supported behavior without bypassing the operating system safeguard. No private device identifiers or secrets belong in the evidence.
 
