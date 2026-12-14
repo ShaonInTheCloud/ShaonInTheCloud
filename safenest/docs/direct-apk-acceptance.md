@@ -13,6 +13,7 @@ A green debug build is not a release. Record evidence against the exact APK inte
 | Scenario | Expected result |
 | --- | --- |
 | New install, no verified access | App explains the next step without claiming active protection. |
+| Confirmed account without active access, in English and Bangla | App says protection hasn’t started. The APK does not offer a new trial or purchase, and its website link is informational. |
 | Pending or expired test entitlement | Pending is not shown as active; expired access does not leave a stale active status. Verify a later valid entitlement can recover the setup. |
 | Paid test entitlement, VPN permission declined | Home explains that website filtering is not active and provides a way to retry. |
 | VPN granted, App Guard not granted or unavailable on this installer | Known synthetic blocked domain fails, benign control works, and the app explains that App Guard is not active. |

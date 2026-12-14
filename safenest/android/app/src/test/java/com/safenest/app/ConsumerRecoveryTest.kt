@@ -6,6 +6,22 @@ import org.junit.Test
 
 class ConsumerRecoveryTest {
     @Test
+    fun directDoesNotOfferNewTrialsButPlayKeepsItsExistingOffer() {
+        when (BuildConfig.FLAVOR) {
+            "direct" -> {
+                assertFalse(BuildConfig.PUBLIC_TRIAL_OFFERED)
+                try {
+                    SubscriptionClient.startTrial("", "", "invalid-test-plan")
+                    org.junit.Assert.fail("Direct must reject an unavailable trial before network access")
+                } catch (error: AccessException) {
+                    org.junit.Assert.assertEquals(AccessErrors.TRIAL_UNAVAILABLE, error.reason)
+                }
+            }
+            "play" -> assertTrue(BuildConfig.PUBLIC_TRIAL_OFFERED)
+        }
+    }
+
+    @Test
     fun consumerVariantsDoNotInterceptSystemSettings() {
         if (BuildConfig.FLAVOR != "direct" && BuildConfig.FLAVOR != "play") return
 

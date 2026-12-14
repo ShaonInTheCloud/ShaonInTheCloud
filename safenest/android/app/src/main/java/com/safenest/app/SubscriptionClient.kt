@@ -14,12 +14,13 @@ data class AccessCheck(val userId: String, val checkedId: String?, val serverNow
 object SubscriptionClient {
     fun verify(email: String, password: String): PaidWindow {
         return checkAccess(email, password).window
-            ?: error("This account has no active trial or subscription. Start the three-day trial below, or buy a plan on the SafeNest website.")
+            ?: throw AccessException(AccessErrors.NO_ACTIVE_ACCESS)
     }
     fun startTrial(email: String, password: String, plan: String): PaidWindow {
+        if (!BuildConfig.PUBLIC_TRIAL_OFFERED) throw AccessException(AccessErrors.TRIAL_UNAVAILABLE)
         require(plan in setOf("monthly", "quarterly", "annual"))
         return checkAccess(email, password, startTrialPlan = plan).window
-            ?: error("Your trial has already ended. A verified subscription is required.")
+            ?: throw AccessException(AccessErrors.NO_ACTIVE_ACCESS)
     }
     /** Short-lived sign-in used for one purchase flow. Never persisted. */
     data class Session(val jwt: String, val userId: String)

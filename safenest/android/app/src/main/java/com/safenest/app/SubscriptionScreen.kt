@@ -33,6 +33,8 @@ fun SubscriptionScreen(language: String, onVerified: () -> Unit) {
         AccessErrors.TOO_MANY -> t("Too many attempts. Wait a minute, then try again.", "অনেকবার চেষ্টা হয়েছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।")
         AccessErrors.OFFLINE -> t("No connection to SafeNest. Check the internet and try again.", "SafeNest-এ সংযোগ নেই। ইন্টারনেট দেখে আবার চেষ্টা করুন।")
         AccessErrors.SERVER -> t("SafeNest's server is unavailable right now. Try again shortly.", "SafeNest সার্ভার এখন পাওয়া যাচ্ছে না। একটু পরে চেষ্টা করুন।")
+        AccessErrors.NO_ACTIVE_ACCESS -> t("This account has no active trial or subscription. Protection hasn’t started.", "এই অ্যাকাউন্টে সক্রিয় ট্রায়াল বা সাবস্ক্রিপশন নেই। সুরক্ষা চালু হয়নি।")
+        AccessErrors.TRIAL_UNAVAILABLE -> t("A new trial can’t be started right now. If you already have access, select Verify access.", "এখন নতুন ট্রায়াল শুরু করা যাচ্ছে না। আগে থেকেই অ্যাক্সেস থাকলে মেয়াদ যাচাই করুন।")
         AccessErrors.INVALID_PLAN -> t("Choose a plan, then try again.", "একটি প্ল্যান বেছে আবার চেষ্টা করুন।")
         AccessErrors.SIGN_IN_FAILED -> t("Sign-in failed. Check your email and password, and that your email is confirmed.", "লগইন হয়নি। ইমেইল, পাসওয়ার্ড ও ইমেইল নিশ্চিত হয়েছে কিনা দেখুন।")
         else -> error.message?.takeIf { it.isNotBlank() } ?: t(fallbackEn, fallbackBn)
@@ -80,7 +82,7 @@ fun SubscriptionScreen(language: String, onVerified: () -> Unit) {
         }
     }) { Text(if (running == "verify") t("Verifying…", "যাচাই হচ্ছে…") else if (committed) t("Check account status", "অ্যাকাউন্টের অবস্থা যাচাই করুন") else t("Verify access", "মেয়াদ যাচাই করুন")) }
     MessageHere("verify")
-    if (!committed && !BuildConfig.LOCAL_TEST_BUILD) {
+    if (!committed && BuildConfig.PUBLIC_TRIAL_OFFERED && !BuildConfig.LOCAL_TEST_BUILD) {
         Text(t("Three-day trial · one per confirmed account. Choose your intended plan. No charge or payment authorization is created by starting a trial.",
             "তিন দিনের ট্রায়াল · নিশ্চিত অ্যাকাউন্টে একবার। পরিকল্পিত প্ল্যান বেছে নিন। ট্রায়াল শুরু করলে চার্জ বা পেমেন্টের অনুমতি তৈরি হয় না।"))
         listOf(Triple("monthly", "Monthly · ৳379 / 30 days", "মাসিক · ৳৩৭৯ / ৩০ দিন"),
@@ -116,8 +118,8 @@ fun SubscriptionScreen(language: String, onVerified: () -> Unit) {
             onMessage = { message = it; messageAt = "store" }, onVerified = { password = ""; onVerified() })
         MessageHere("store")
     }
-    if (!committed && !store.available) Text(t("Purchasing and payment confirmation use the SafeNest website. This app cannot create a paid entitlement by itself.",
-        "কেনা ও পেমেন্ট নিশ্চিত করা SafeNest ওয়েবসাইটে হয়। অ্যাপ নিজে পেইড অনুমতি তৈরি করতে পারে না।"))
+    if (!committed && BuildConfig.FLAVOR == "direct") Text(t("New trials and purchases aren’t offered in this build. You can verify access you already have.",
+        "এই সংস্করণে নতুন ট্রায়াল বা সাবস্ক্রিপশন কেনার ব্যবস্থা নেই। আগে থেকেই অ্যাক্সেস থাকলে তা যাচাই করতে পারেন।"))
     if (!store.available) TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mysafenestbd.com"))) } }) {
         Text(t("Open SafeNest website", "SafeNest ওয়েবসাইট খুলুন"))
     }

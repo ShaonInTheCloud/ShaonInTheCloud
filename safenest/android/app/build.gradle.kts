@@ -16,6 +16,7 @@ android {
         versionName = "0.5.20"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "LOCAL_TEST_BUILD", "false")
+        buildConfigField("boolean", "PUBLIC_TRIAL_OFFERED", "false")
         buildConfigField("String", "SUPABASE_URL", "\"https://kflenmeizngmafwnwhgv.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_jt2VeNCAATz3iEiebx2Kog_ZiZVL7Vl\"")
     }
@@ -23,6 +24,7 @@ android {
     productFlavors {
         create("play") {
             dimension = "distribution"
+            buildConfigField("boolean", "PUBLIC_TRIAL_OFFERED", "true")
             // Consumer builds must leave Android recovery and removal controls available.
             buildConfigField("boolean", "ALLOW_SYSTEM_GUARD", "false")
             buildConfigField("boolean", "MANAGED_CONTROLS", "true")

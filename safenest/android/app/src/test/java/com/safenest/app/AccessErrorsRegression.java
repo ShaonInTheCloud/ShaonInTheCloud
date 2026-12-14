@@ -19,7 +19,8 @@ public final class AccessErrorsRegression {
         // SafeNest functions.
         same(AccessErrors.EMAIL_NOT_CONFIRMED, AccessErrors.reason(403, "confirmed_account_required"), "start-trial unconfirmed");
         same(AccessErrors.INVALID_PLAN, AccessErrors.reason(400, "invalid_plan"), "invalid plan");
-        same(AccessErrors.SERVER, AccessErrors.reason(503, "trial_unavailable"), "trial unavailable");
+        same(AccessErrors.TRIAL_UNAVAILABLE, AccessErrors.reason(503, "trial_unavailable"), "trial unavailable");
+        same(AccessErrors.SERVER, AccessErrors.reason(503, null), "generic outage remains distinct");
         same(AccessErrors.SIGN_IN_FAILED, AccessErrors.reason(401, "authentication_required"), "auth required");
         // Fallbacks.
         same(AccessErrors.OFFLINE, AccessErrors.reason(-1, null), "no reply");
