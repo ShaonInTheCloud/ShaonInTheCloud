@@ -49,7 +49,7 @@ fun SubscriptionScreen(language: String, onVerified: () -> Unit) {
     if (committed) {
         Text(t("Protection is committed until ", "সুরক্ষা সক্রিয় থাকবে ") + Instant.ofEpochMilli(ProtectionCommitment.endsAt(context)).toString())
         Text(t("There is no in-app pause or stop during this period. Protection ends automatically at expiry. App blocking depends on your phone and enabled Accessibility permission.",
-            "এই মেয়াদে অ্যাপে বিরতি বা বন্ধের বোতাম নেই। মেয়াদ শেষে সুরক্ষা স্বয়ংক্রিয়ভাবে শেষ হবে। সেটিংস শনাক্তকরণ আপনার ফোন ও Accessibility অনুমতির ওপর নির্ভর করে।"))
+            "এই মেয়াদে অ্যাপে বিরতি বা বন্ধের বোতাম নেই। মেয়াদ শেষে সুরক্ষা স্বয়ংক্রিয়ভাবে শেষ হবে। অ্যাপ ব্লকিং আপনার ফোন এবং Accessibility অনুমতি চালু আছে কি না, তার ওপর নির্ভর করে।"))
     } else {
         Text(t("Sign in with your confirmed SafeNest account to verify a trial or subscription. Protection needs an active server-verified period. No password or session token is saved on this device.",
             "নিশ্চিত SafeNest অ্যাকাউন্টে লগইন করে ট্রায়াল বা সাবস্ক্রিপশন যাচাই করুন। সুরক্ষার জন্য সার্ভারে যাচাইকৃত সক্রিয় মেয়াদ দরকার। পাসওয়ার্ড বা সেশন টোকেন ফোনে সংরক্ষিত হয় না।"))
