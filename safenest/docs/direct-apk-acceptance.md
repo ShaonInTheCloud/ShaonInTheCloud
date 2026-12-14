@@ -1,0 +1,27 @@
+# Consumer Direct APK acceptance
+
+A green debug build is not a release. Record evidence against the exact APK intended for customers. Use a spare, personally owned or authorized test phone. Start with Honor for the reported issue; record any other model separately rather than treating it as an Honor pass.
+
+## Before testing
+
+- Record commit, workflow run, APK SHA-256, package, Android device and OS version. Verify the APK with `apksigner`; compare its signer to a verified previous Direct distribution, not the Play upload certificate. Confirm an incremented version code. If same-package Play and Direct signers differ, do not claim a seamless upgrade between them.
+- Use only an approved test entitlement and synthetic test destinations. Never use a customer's credentials, place a live payment, enroll a primary device, or reset a phone. Keep personal account and DNS data out of evidence.
+- Keep a verified previous Direct APK available for the test. On the spare phone, test a clean download through the intended browser and installer, and separately test an in-place update with the matching signer. Do not uninstall to make a failed upgrade pass.
+
+## Acceptance checks
+
+| Scenario | Expected result |
+| --- | --- |
+| New install, no verified access | App explains the next step without claiming active protection. |
+| Pending or expired test entitlement | Pending is not shown as active; expired access does not leave a stale active status. Verify a later valid entitlement can recover the setup. |
+| Paid test entitlement, VPN permission declined | Home explains that website filtering is not active and provides a way to retry. |
+| VPN granted, App Guard not granted or unavailable on this installer | Known synthetic blocked domain fails, benign control works, and the app explains that App Guard is not active. |
+| Optional App Guard granted after disclosure | A recognized harmless test fixture is blocked as expected; an ordinary app remains usable. |
+| Accessibility or VPN revoked in Android Settings | SafeNest does not bounce the system controls. Status reflects the actual change and ordinary browsing works after VPN disconnect. |
+| Android removal | App info and uninstall remain accessible; normal browsing continues after removal. |
+| Matching-signer update and restart | Existing app updates without removal, can resume setup, and accurately reports observed protection after restart. |
+| English and Bangla | Key screens, disclosure, errors and recovery actions are readable; Android Back works; reduced motion does not prevent setup. |
+
+If Android limits Accessibility for a browser-installed APK, record the exact message and expected supported behavior without bypassing the operating system safeguard. No private device identifiers or secrets belong in the evidence.
+
+Keep signing, device acceptance, payment readiness, and publication as distinct gates. Do not publish a debug build or describe this checklist as a completed test.

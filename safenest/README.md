@@ -15,7 +15,7 @@ It works without root, without reading browsing history and without sending any 
 
 [![Watch the 53-second demo: a real screen recording of SafeNest on Android 16](docs/media/demo-poster.jpg)](docs/media/SafeNest-demo.mp4)
 
-*Watch the [53-second demo](docs/media/SafeNest-demo.mp4): a real screen recording of the app on an Android 16 emulator, made by the CI pipeline while its end-to-end test drives the setup, blocks gambling and VPN apps, and bounces the Uninstall button.*
+*Watch the [53-second demo](docs/media/SafeNest-demo.mp4): a real screen recording of the app on an Android 16 emulator, from an earlier Lab build. It shows experimental behavior and does not describe the current consumer APK.*
 
 ![SafeNest screens: home, consent before the app guard, live protection status with a filtered domain, Always-on VPN](docs/media/app-screens.jpg)
 
@@ -27,8 +27,8 @@ It works without root, without reading browsing history and without sending any 
 | --- | --- | --- |
 | **Website filter** | 541,485 gambling domains and their subdomains stop resolving | A local DNS-only VPN answers listed names with NXDOMAIN |
 | **New-mirror detection** | Brand-new mirror domains (`babu88a.com`, `jeetbuzz-bd.live`) are caught before any list has them | Brand + short-tail pattern rules |
-| **Bypass resistance** | Browser "Secure DNS", other VPN apps and raw-IP links do not get around the filter | Encrypted-DNS resolver names refused; listed IP ranges routed into the tunnel and dropped; VPN apps sent Home |
-| **App guard** | Gambling apps, and uninstalling SafeNest during the paid period, bounce to the home screen | Opt-in Accessibility service watching foreground package identity only |
+| **Bypass resistance** | Known bypass routes are limited, but SafeNest does not block every proxy, VPN, or encrypted-DNS route | Encrypted-DNS resolver names refused; listed IP ranges routed into the tunnel and dropped; VPN apps sent Home |
+| **App guard** | Recognized gambling apps, selected apps, and detected VPN apps can be sent to Android Home | Separate, opt-in Accessibility permission; Android’s system controls and uninstall remain available |
 | **Signed updates** | New domains arrive without an app update, and a tampered list is rejected | P-256 signed catalogs with a pinned key and monotonic revision |
 | **iPhone** | The same blocklist on iOS | RFC 8484 DNS-over-HTTPS filter (Supabase Edge Function / Cloudflare Worker) + a configuration profile |
 
@@ -118,7 +118,7 @@ The blocking engine on the phone is deliberately separate from the intelligence 
 - **A paranoid DNS codec.** `DnsPacketCodec` accepts only complete, single-question IPv4/UDP queries addressed to the tunnel resolver, verifies checksums, rejects TSIG/SIG and fragments, and checks every upstream reply's transaction ID, question and record bounds before forwarding it.
 - **Signed catalogs.** `CatalogVerifier` authenticates before it parses: canonical base64, a pinned ECDSA P-256 key, a strictly increasing revision and an expiry window. `CatalogStore` swaps state atomically and keeps the last verified list if an update fails.
 - **Mirror detection.** Gambling brands register new domains weekly. `MirrorRules` treats `brand + short tail` (and a short lead such as `bd-` or `my-`) on common mirror TLDs as that brand, with an exclusion list for ordinary words.
-- **Honest guard.** The Accessibility guard checks foreground package identity only. It never reads page content, never clicks permission dialogs, and leaves Settings usable; only the destructive action (Uninstall, Force stop, turning Always-on VPN off) sends the user Home during a paid period.
+- **Honest guard.** The consumer App Guard acts on recognized foreground apps. It does not intercept Android’s permission controls, VPN settings, or uninstall flow. Website filtering runs independently of App Guard.
 - **Defence in depth on the backend.** Row-level security on every user table, tested against an embedded Postgres (PGlite) with simulated `auth.uid()`: anonymous denial, cross-user denial, owner-only writes, immutable ownership.
 
 ## Testing and CI
@@ -130,9 +130,9 @@ Every push runs the full pipeline in GitHub Actions ([workflow](../.github/workf
 | Web + security | 138 Node tests: RLS isolation on embedded Postgres, payment webhooks and ledger, Play Billing verification, DoH filter wire format, security headers |
 | Android unit tests | 32 JVM test classes (about 550 assertions) across the Play, Direct and Lab flavors: DNS codec, alias inspector, domain rules, compact set, catalog verifier, mirror rules, bypass names |
 | Lint + build | Android lint for three flavors, debug APKs and an unsigned Play release bundle |
-| **Emulator end-to-end** | Boots an Android 16 emulator, installs the app plus stand-in gambling, VPN and VPN-browser apps, and drives the real setup with UI Automator. **26 device checks**: a listed domain fails and ordinary HTTPS still works; Always-on VPN is switched on through Android's own UI; Uninstall, Force stop and Clear storage bounce Home while the rest of Settings stays usable; gambling and VPN apps bounce Home while an ordinary app stays open; everything is released when the test ends |
+| **Emulator end-to-end** | Boots an Android 16 emulator, installs the app plus stand-in gambling, VPN and VPN-browser apps, and drives the real setup with UI Automator. The Lab test exercises DNS and guard behavior in its test build. The Play Debug test exercises the guided entry screens. Neither is evidence of a signed Direct APK, an authenticated paid setup, or real-device compatibility |
 
-The emulator run uploads its screenshots and UI dumps as an artifact, so every failure can be diagnosed from the exact screen it happened on. Running the workflow by hand with **record_demo** also records the emulator screen; the demo video above came from that.
+The emulator run uploads its screenshots and UI dumps as an artifact, so every failure can be diagnosed from the exact screen it happened on. Running the workflow by hand with **record_demo** also records the emulator screen; the historical demo above came from that. Use the [Direct APK acceptance checklist](docs/direct-apk-acceptance.md) for a consumer release.
 
 ## Tech stack
 
