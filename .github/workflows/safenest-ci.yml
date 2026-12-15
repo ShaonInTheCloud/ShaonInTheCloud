@@ -241,8 +241,24 @@ jobs:
         if: ${{ !cancelled() && steps.direct-entry.outcome == 'success' }}
         working-directory: safenest/android
         run: |
-          adb uninstall com.safenest.app
-          adb install app/build/outputs/apk/play/debug/app-play-debug.apk
+          # The Direct instrumentation runner may already have removed its target APK.
+          # Check this disposable emulator before treating an uninstall error as a failure.
+          adb=(adb -s emulator-5554)
+          package=com.safenest.app
+          packages="$("${adb[@]}" shell pm list packages --user 0 "$package" | tr -d '\r')"
+          if grep -Fxq "package:$package" <<< "$packages"; then
+            if ! "${adb[@]}" uninstall "$package"; then
+              echo "Uninstall reported an error; checking the current package state."
+            fi
+          fi
+          packages="$("${adb[@]}" shell pm list packages --user 0 "$package" | tr -d '\r')"
+          if grep -Fxq "package:$package" <<< "$packages"; then
+            echo "::error::Direct Debug is still installed; refusing to run Lab with the wrong APK."
+            exit 1
+          fi
+          "${adb[@]}" install app/build/outputs/apk/play/debug/app-play-debug.apk
+          packages="$("${adb[@]}" shell pm list packages --user 0 "$package" | tr -d '\r')"
+          grep -Fxq "package:$package" <<< "$packages"
       - name: Exercise the separate Lab guard on the disposable emulator
         if: ${{ !cancelled() && steps['restore-play-after-direct'].outcome == 'success' }}
         timeout-minutes: 16
