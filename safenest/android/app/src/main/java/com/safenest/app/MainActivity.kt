@@ -577,7 +577,14 @@ private fun HomeAction(
     Surface(shape=RoundedCornerShape(18.dp),color=Glass){Column(Modifier.padding(17.dp)){Text(t("Your preferences","আপনার পছন্দ"),fontSize=14.sp,fontWeight=FontWeight.Bold);HorizontalDivider(Modifier.padding(vertical=12.dp),color=Color(0xFFF0EFF3));Row(verticalAlignment=Alignment.CenterVertically){Text(t("Interface language","ইন্টারফেসের ভাষা"),modifier=Modifier.weight(1f),fontSize=11.sp);TextButton(onClick=onLanguage){Text(t("English · বাংলা","বাংলা · English"),fontSize=10.sp)}};HorizontalDivider(color=Color(0xFFF0EFF3));Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(t("VPN status","VPN-এর অবস্থা"),fontSize=11.sp);Text(if(active)t("DNS service running — see setup for health","DNS সেবা চলছে — অবস্থা সেটআপে দেখুন")else t("Not connected","সংযুক্ত নয়"),fontSize=9.sp,color=SoftText)};TextButton(onClick=onVpnSettings){Text(t("Android VPN settings ↗","Android VPN সেটিংস ↗"),fontSize=10.sp)}} } }
     run{val ctx=LocalContext.current;var region by remember{mutableStateOf(Region.current(ctx))}
         Surface(shape=RoundedCornerShape(18.dp),color=Glass){Column(Modifier.padding(17.dp)){Text(t("Edition","সংস্করণ"),fontSize=14.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(6.dp))
-            Text(t("Bangladesh edition starts in Bangla with local support. Global edition starts in English. Prices are set by Google Play for your country either way.","বাংলাদেশ সংস্করণ বাংলায় শুরু হয় ও স্থানীয় সহায়তা দেয়। গ্লোবাল সংস্করণ ইংরেজিতে শুরু হয়। মূল্য দুই ক্ষেত্রেই আপনার দেশের জন্য Google Play ঠিক করে।"),fontSize=12.sp,color=SoftText)
+            Text(
+                if (BuildConfig.FLAVOR == "direct") t(
+                    "Bangladesh edition starts in Bangla with local support. Global edition starts in English. This build does not offer in-app purchases.",
+                    "বাংলাদেশ সংস্করণ বাংলায় শুরু হয় ও স্থানীয় সহায়তা দেয়। গ্লোবাল সংস্করণ ইংরেজিতে শুরু হয়। এই সংস্করণে অ্যাপের ভেতর থেকে কেনাকাটা করা যায় না।"
+                ) else t(
+                    "Bangladesh edition starts in Bangla with local support. Global edition starts in English. Prices are set by Google Play for your country either way.",
+                    "বাংলাদেশ সংস্করণ বাংলায় শুরু হয় ও স্থানীয় সহায়তা দেয়। গ্লোবাল সংস্করণ ইংরেজিতে শুরু হয়। মূল্য দুই ক্ষেত্রেই আপনার দেশের জন্য Google Play ঠিক করে।"
+                ),fontSize=12.sp,color=SoftText)
             Row(Modifier.padding(top=8.dp)){listOf(Region.BANGLADESH to t("Bangladesh","বাংলাদেশ"),Region.GLOBAL to t("Global","গ্লোবাল")).forEach{(code,label)->
                 val selected=region==code
                 TextButton(onClick={region=code;Region.set(ctx,code)}){Text(if(selected)"● $label" else "○ $label",color=if(selected)Ink else SoftText,fontSize=13.sp)}}}}}}

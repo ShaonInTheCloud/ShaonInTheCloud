@@ -42,7 +42,7 @@ jobs:
           retention-days: 14
   android:
     runs-on: ubuntu-24.04 # Hold the validated runner until Ubuntu 26.04 is tested.
-    timeout-minutes: 38
+    timeout-minutes: 44
     defaults:
       run:
         working-directory: safenest
@@ -171,6 +171,42 @@ jobs:
           if [ -d app/build/outputs/androidTest-results/connected ]; then
             cp -R app/build/outputs/androidTest-results/connected/. app/build/guard-device-evidence/consumer-entry/
           fi
+      - name: Verify the Direct APK on a clean emulator install
+        id: direct-entry
+        timeout-minutes: 6
+        working-directory: safenest/android
+        run: |
+          # This is the disposable CI emulator only. Play and Direct share a package name.
+          rm -rf app/build/outputs/androidTest-results/connected
+          adb uninstall com.safenest.app
+          adb install app/build/outputs/apk/direct/debug/app-direct-debug.apk
+          ./gradlew :app:connectedLabDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.DirectEntryTest
+          python3 - <<'PYTEST'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          results = Path("app/build/outputs/androidTest-results/connected")
+          matches = [case for result in results.rglob("TEST-*.xml")
+                     for case in ET.parse(result).getroot().iter("testcase")
+                     if case.attrib.get("classname") == "com.safenest.app.DirectEntryTest"
+                     and case.attrib.get("name") == "directSignedOutAccessAndUnmanagedSettingsAreHonest"]
+          if len(matches) != 1 or any(child.tag in ("skipped", "failure", "error") for child in matches[0]):
+              raise SystemExit("Expected one completed, passing Direct APK test")
+          print("DirectEntryTest completed without skips")
+          PYTEST
+      - name: Preserve Direct APK test results
+        if: always() && steps.direct-entry.outcome != 'skipped'
+        working-directory: safenest/android
+        run: |
+          mkdir -p app/build/guard-device-evidence/direct-entry
+          if [ -d app/build/outputs/androidTest-results/connected ]; then
+            cp -R app/build/outputs/androidTest-results/connected/. app/build/guard-device-evidence/direct-entry/
+          fi
+      - name: Restore Play Debug for the existing Lab checks
+        working-directory: safenest/android
+        run: |
+          adb uninstall com.safenest.app
+          adb install app/build/outputs/apk/play/debug/app-play-debug.apk
       - name: Exercise the separate Lab guard on the disposable emulator
         timeout-minutes: 16
         working-directory: safenest/android
