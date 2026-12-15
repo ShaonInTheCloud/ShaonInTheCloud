@@ -52,6 +52,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore Gradle dependencies
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          # Only this repository's default-branch runs may write a shared cache.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          dependency-graph: disabled
+          build-scan-publish: false
       - name: Check runner Android SDK tools
         id: runner-sdk
         run: |
