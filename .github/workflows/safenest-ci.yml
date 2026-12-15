@@ -213,6 +213,30 @@ jobs:
         run: |
           echo "Starting GuardDeviceFlowTest independently of the consumer launcher test"
           ./gradlew :app:connectedLabDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.GuardDeviceFlowTest
+      - name: Verify the Direct paid lifecycle with offline fixtures
+        timeout-minutes: 7
+        working-directory: safenest/android
+        run: |
+          # This emulator is disposable; never exercise paid fixtures on a personal device.
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          adb uninstall com.safenest.app
+          ./gradlew :app:connectedDirectDebugAndroidTest --console=plain \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.DirectPaidLifecycleTest \
+            -Pandroid.testInstrumentationRunnerArguments.disposablePaidFixture=true
+          python3 - <<'PYPAID'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          results = Path("app/build/outputs/androidTest-results/connected")
+          expected = "verificationConsentRenewalExpiryAndRevocationStaySeparate"
+          matches = [case for result in results.rglob("TEST-*.xml")
+                     for case in ET.parse(result).getroot().iter("testcase")
+                     if case.attrib.get("classname") == "com.safenest.app.DirectPaidLifecycleTest"
+                     and case.attrib.get("name") == expected]
+          if len(matches) != 1 or any(child.tag in ("skipped", "failure", "error") for child in matches[0]):
+              raise SystemExit("Expected one completed, passing Direct paid lifecycle test")
+          print("DirectPaidLifecycleTest completed without skips")
+          PYPAID
       - name: Capture emulator evidence
         if: always()
         timeout-minutes: 3
