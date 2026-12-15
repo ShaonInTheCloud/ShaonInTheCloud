@@ -202,23 +202,13 @@ jobs:
           if [ -d app/build/outputs/androidTest-results/connected ]; then
             cp -R app/build/outputs/androidTest-results/connected/. app/build/guard-device-evidence/direct-entry/
           fi
-      - name: Restore Play Debug for the existing Lab checks
-        working-directory: safenest/android
-        run: |
-          adb uninstall com.safenest.app
-          adb install app/build/outputs/apk/play/debug/app-play-debug.apk
-      - name: Exercise the separate Lab guard on the disposable emulator
-        timeout-minutes: 16
-        working-directory: safenest/android
-        run: |
-          echo "Starting GuardDeviceFlowTest independently of the consumer launcher test"
-          ./gradlew :app:connectedLabDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.GuardDeviceFlowTest
       - name: Verify the Direct paid lifecycle with offline fixtures
+        id: direct-paid-fixtures
         timeout-minutes: 7
         working-directory: safenest/android
         run: |
           # This emulator is disposable; never exercise paid fixtures on a personal device.
-          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 || test "$(adb shell getprop ro.boot.qemu | tr -d '\r')" = 1
           adb uninstall com.safenest.app
           ./gradlew :app:connectedDirectDebugAndroidTest --console=plain \
             -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.DirectPaidLifecycleTest \
@@ -237,6 +227,29 @@ jobs:
               raise SystemExit("Expected one completed, passing Direct paid lifecycle test")
           print("DirectPaidLifecycleTest completed without skips")
           PYPAID
+      - name: Preserve Direct paid fixture results before Lab
+        if: ${{ always() && steps['direct-paid-fixtures'].outcome != 'skipped' }}
+        working-directory: safenest/android
+        run: |
+          reports=app/build/outputs/androidTest-results/connected/debug/flavors/direct
+          if [ -d "$reports" ]; then
+            mkdir -p app/build/guard-device-evidence/direct-paid
+            cp -R "$reports"/. app/build/guard-device-evidence/direct-paid/
+          fi
+      - name: Restore Play Debug for the existing Lab checks
+        id: restore-play-after-direct
+        if: ${{ !cancelled() && steps.direct-entry.outcome == 'success' }}
+        working-directory: safenest/android
+        run: |
+          adb uninstall com.safenest.app
+          adb install app/build/outputs/apk/play/debug/app-play-debug.apk
+      - name: Exercise the separate Lab guard on the disposable emulator
+        if: ${{ !cancelled() && steps['restore-play-after-direct'].outcome == 'success' }}
+        timeout-minutes: 16
+        working-directory: safenest/android
+        run: |
+          echo "Starting GuardDeviceFlowTest independently of the consumer launcher test"
+          ./gradlew :app:connectedLabDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.GuardDeviceFlowTest
       - name: Capture emulator evidence
         if: always()
         timeout-minutes: 3
