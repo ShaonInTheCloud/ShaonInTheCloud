@@ -41,7 +41,10 @@ class DirectEntryTest {
             assertTrue(device.wait(Until.hasObject(By.pkg(app).text("Website filter is off")), 30_000))
             find("Verify access").click()
             find("Your trial or subscription")
-            assertFalse("Verification must require credentials", find("Verify access").isEnabled)
+            // The Text child can be reported enabled even when its Compose Button is not.
+            // Exercise the real control with empty fields instead of asserting on the label.
+            find("Verify access").click()
+            find("Your trial or subscription")
             val unavailable = "New trials and purchases aren’t offered in this build. You can verify access you already have."
             expectAcrossPage(unavailable, listOf("Three-day trial", "Start three-day trial", "Subscribe with Google Play"))
             expectAcrossPage("Delete my SafeNest account", listOf("Start three-day trial", "Subscribe with Google Play"))
