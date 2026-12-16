@@ -46,7 +46,7 @@ object SubscriptionClient {
             post("$base/functions/v1/start-trial", key, session.jwt, JSONObject().put("plan_code", startTrialPlan))
         }
         val body = JSONObject().apply { if (entitlementId != null) put("entitlement_id", entitlementId) }
-        return parseAccess(post("$base/functions/v1/protection-access", key, session.jwt, body), entitlementId)
+        return parseAccess(post("$base/functions/v1/protection-access", key, session.jwt, body), entitlementId, session.userId)
     }
 
     /**
@@ -59,12 +59,14 @@ object SubscriptionClient {
         val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         val reply = post("$base/functions/v1/play-billing-verify", key, session.jwt, JSONObject().put("purchase_token", purchaseToken))
         if (reply.optBoolean("pending", false)) return null
-        return parseAccess(reply, null)
+        return parseAccess(reply, null, session.userId)
     }
 
-    private fun parseAccess(reply: JSONObject, entitlementId: String?): AccessCheck {
+    internal fun parseAccess(reply: JSONObject, entitlementId: String?, expectedUserId: String): AccessCheck {
         val user = reply.getString("user_id")
+        check(expectedUserId.isNotBlank() && user == expectedUserId) { "The server did not verify the signed-in account." }
         val serverNow = Instant.parse(reply.getString("server_now")).toEpochMilli()
+        check(serverNow > 0) { "The server did not return a valid verification time." }
         val checkedId = if (reply.isNull("checked_entitlement_id")) null else reply.getString("checked_entitlement_id")
         check(checkedId == entitlementId) { "The server did not verify the requested period." }
         val window = if (reply.getBoolean("active")) {

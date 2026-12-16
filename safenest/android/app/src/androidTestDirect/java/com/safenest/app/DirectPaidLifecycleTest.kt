@@ -7,6 +7,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.json.JSONObject
+import java.time.Instant
 
 /** Exercises the actual Direct app's paid-state storage using offline, disposable fixtures. */
 class DirectPaidLifecycleTest {
@@ -32,7 +34,33 @@ class DirectPaidLifecycleTest {
         assertFalse(paid.hasVerifiedAccess(app))
         assertFalse(paid.isActive(app))
 
-        paid.cacheVerified(app, fixture)
+        // Use the same JSON fields produced by the read-only access endpoint, without a network or token.
+        fun reply(window: PaidWindow?, at: Long, checked: String? = null, user: String = fixture.userId) =
+            JSONObject().put("active", window != null).put("user_id", user)
+                .put("server_now", Instant.ofEpochMilli(at).toString())
+                .put("checked_entitlement_id", checked ?: JSONObject.NULL)
+                .put("entitlement", window?.let {
+                    JSONObject().put("id", it.id).put("plan_code", it.plan)
+                        .put("starts_at", Instant.ofEpochMilli(it.starts).toString())
+                        .put("ends_at", Instant.ofEpochMilli(it.ends).toString())
+                } ?: JSONObject.NULL)
+        fun parseOffline(payload: JSONObject, id: String? = null) =
+            SubscriptionClient.parseAccess(payload, id, fixture.userId)
+
+        assertEquals(null, parseOffline(reply(null, epoch)).window)
+        assertThrows(IllegalStateException::class.java) {
+            parseOffline(reply(fixture, epoch, user = "other-fixture-account"))
+        }
+        assertThrows(IllegalStateException::class.java) {
+            parseOffline(reply(null, 0))
+        }
+        assertThrows(IllegalStateException::class.java) {
+            parseOffline(reply(fixture.copy(ends = epoch), epoch))
+        }
+        assertFalse(paid.hasVerifiedAccess(app))
+        val verified = requireNotNull(parseOffline(reply(fixture, epoch)).window)
+        assertEquals(fixture, verified)
+        paid.cacheVerified(app, verified)
         assertTrue(paid.hasVerifiedAccess(app))
         assertFalse("Verification must not activate protection", paid.isActive(app))
         assertTrue(paid.begin(app))
@@ -54,7 +82,14 @@ class DirectPaidLifecycleTest {
         assertTrue(paid.isActive(app))
         assertEquals("Renewal must not silently extend the consented period", cutoff, paid.endsAt(app))
 
-        assertTrue(paid.reconcile(app, AccessCheck(fixture.userId, fixture.id, now, null)))
+        assertThrows(IllegalStateException::class.java) {
+            parseOffline(reply(null, now, fixture.id, "other-fixture-account"), fixture.id)
+        }
+        assertThrows(IllegalStateException::class.java) {
+            parseOffline(reply(null, now, "other-fixture-period"), fixture.id)
+        }
+        assertTrue(paid.isActive(app))
+        assertTrue(paid.reconcile(app, parseOffline(reply(null, now, fixture.id), fixture.id)))
         assertFalse("Matching server-confirmed revocation ends protection early", paid.isActive(app))
         assertFalse(paid.hasVerifiedAccess(app))
         assertFalse(paid.begin(app))
