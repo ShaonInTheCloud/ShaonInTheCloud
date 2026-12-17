@@ -8,6 +8,16 @@ A green debug build is not a release. Record evidence against the exact APK inte
 - Use only an approved test entitlement and synthetic test destinations. Never use a customer's credentials, place a live payment, enroll a primary device, or reset a phone. Keep personal account and DNS data out of evidence.
 - Keep a verified previous Direct APK available for the test. On the spare phone, test a clean download through the intended browser and installer, and separately test an in-place update with the matching signer. Do not uninstall to make a failed upgrade pass.
 
+For an exact earlier Direct APK, run the signed-pair preflight before using a test phone (Android SDK `apksigner` and `apkanalyzer` must be on PATH):
+
+```sh
+python3 -I scripts/verify-direct-signing.py --previous-apk previous-direct.apk \
+  --apk candidate-direct.apk --apksigner "$(command -v apksigner)" \
+  --apkanalyzer "$(command -v apkanalyzer)"
+```
+
+This checks both signatures against the pinned Direct certificate, both application IDs, and a strictly increasing version code. It does not install anything or demonstrate data preservation. If no earlier customer APK exists, document first distribution independently and use the exact signed candidate for the clean-install test; do not describe that as upgrade coverage.
+
 ## Acceptance checks
 
 | Scenario | Expected result |
