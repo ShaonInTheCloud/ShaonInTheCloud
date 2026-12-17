@@ -1,0 +1,90 @@
+name: SafeNest isolated Direct upgrade QA
+on:
+  push:
+    branches: [qa/direct-upgrade-20261217]
+permissions:
+  contents: read
+jobs:
+  direct-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c96992756c1e9c5023ad8f51d92dbb0e04cb204b
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fd2d2a22d31867f7f25edf86c5ecafc63ce2edd5
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: qa
+          persist-credentials: false
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure SDK paths
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      - name: Build exact Direct sources with a test-only version increase
+        timeout-minutes: 13
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          candidate_file=candidate/safenest/android/app/build.gradle.kts
+          test "$(grep -c '^        versionCode = 49$' "$candidate_file")" = 1
+          sed -i 's/^        versionCode = 49$/        versionCode = 50/' "$candidate_file"
+          (cd baseline/safenest/android && bash ./gradlew :app:assembleDirectDebug --console=plain)
+          (cd candidate/safenest/android && bash ./gradlew :app:assembleDirectDebug --console=plain)
+      - name: Prepare isolated Android 16 emulator
+        timeout-minutes: 12
+        working-directory: candidate/safenest
+        run: |
+          sdkmanager 'system-images;android-36;google_apis;x86_64' 'emulator' 'platform-tools'
+          safenest_avd_dir="$RUNNER_TEMP/safenest-avd"
+          mkdir -p "$safenest_avd_dir"
+          export ANDROID_AVD_HOME="$safenest_avd_dir"
+          echo "ANDROID_AVD_HOME=$safenest_avd_dir" >> "$GITHUB_ENV"
+          echo no | avdmanager create avd --force --name safenest-qa --package 'system-images;android-36;google_apis;x86_64' || true
+          # API 36 image metadata may reference an absent devices.xml. Supply a
+          # generic phone AVD when avdmanager returns without creating one.
+          if [ ! -f "$safenest_avd_dir/safenest-qa.ini" ]; then
+            mkdir -p "$safenest_avd_dir/safenest-qa.avd"
+            printf '%s\n' 'avd.ini.encoding=UTF-8' "path=$safenest_avd_dir/safenest-qa.avd" 'target=android-36' > "$safenest_avd_dir/safenest-qa.ini"
+            printf '%s\n' 'AvdId=safenest-qa' 'avd.ini.encoding=UTF-8' 'abi.type=x86_64' 'hw.cpu.arch=x86_64' 'hw.cpu.ncore=2' 'hw.ramSize=2048' 'hw.lcd.width=1080' 'hw.lcd.height=2400' 'hw.lcd.density=420' 'hw.gpu.enabled=yes' 'hw.gpu.mode=software' 'disk.dataPartition.size=2G' 'tag.id=google_apis' 'tag.display=Google APIs' 'PlayStore.enabled=false' "image.sysdir.1=$ANDROID_HOME/system-images/android-36/google_apis/x86_64/" > "$safenest_avd_dir/safenest-qa.avd/config.ini"
+          fi
+          # avdmanager's generic default is a tiny legacy display. Use the
+          # same phone dimensions whether creation or fallback supplied it.
+          sed -i '/^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.lcd.density=/d' "$safenest_avd_dir/safenest-qa.avd/config.ini"
+          printf '%s\n' 'hw.lcd.width=1080' 'hw.lcd.height=2400' 'hw.lcd.density=420' >> "$safenest_avd_dir/safenest-qa.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          mkdir -p android/app/build/guard-device-evidence
+          "$ANDROID_HOME/emulator/emulator" -avd safenest-qa -port 5554 -no-window -no-snapshot -gpu software -noaudio -no-boot-anim -camera-back none -camera-front none -memory 2048 -cores 2 > android/app/build/guard-device-evidence/emulator.log 2>&1 &
+          safenest_emulator_pid=$!
+          for attempt in $(seq 1 120); do
+            if ! kill -0 "$safenest_emulator_pid" 2>/dev/null; then cat android/app/build/guard-device-evidence/emulator.log; exit 1; fi
+            safenest_boot=$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [ "$safenest_boot" = 1 ]; then break; fi
+            sleep 2
+          done
+          if [ "$safenest_boot" != 1 ]; then cat android/app/build/guard-device-evidence/emulator.log; exit 1; fi
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+
+      - name: Verify ordinary in-place update with synthetic settings
+        timeout-minutes: 5
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          python3 qa/safenest/scripts/qa-direct-debug-upgrade.py \
+            baseline/safenest/android/app/build/outputs/apk/direct/debug/app-direct-debug.apk \
+            candidate/safenest/android/app/build/outputs/apk/direct/debug/app-direct-debug.apk
