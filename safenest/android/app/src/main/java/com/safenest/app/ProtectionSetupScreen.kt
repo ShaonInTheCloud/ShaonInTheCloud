@@ -63,7 +63,6 @@ fun ProtectionSetupScreen(
     var chromePolicy by remember { mutableStateOf(ManagedProtection.chromePolicyStatus(context)) }
     var managedPolicy by remember { mutableStateOf<ManagedPolicyStatus?>(null) }
     var recoveryConfigured by remember { mutableStateOf(false) }
-    var showEnrollment by remember { mutableStateOf(false) }
     var policyBusy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -210,9 +209,11 @@ fun ProtectionSetupScreen(
             OutlinedButton(onClick = { showPicker = true; refreshApps++ }) { Text(t("Choose installed apps", "ইনস্টল করা অ্যাপ বাছুন")) }
         }
 
-        if (BuildConfig.MANAGED_CONTROLS && !ProtectionCommitment.isActive(context)) SetupCard(t("Device Administrator", "Device Administrator")) {
-            Text(t("Optional extra Android confirmation before removal. This is not Device Owner enrollment.", "সরানোর আগে Android-এর অতিরিক্ত নিশ্চিতকরণ। এটি Device Owner নিবন্ধন নয়।"), fontSize = 12.sp)
-            if (!GuardPreferences.isAdminActive(context)) OutlinedButton(onClick = { openSettings(GuardPreferences.adminActivationIntent(context)) }) { Text(t("Enable Device Administrator", "Device Administrator চালু করুন")) }
+        if (BuildConfig.MANAGED_CONTROLS && !isOwner && GuardPreferences.isAdminActive(context)) {
+            SetupCard(t("Legacy Device Administrator", "পুরোনো Device Administrator অনুমতি")) {
+                Text(t("If Android asks you to deactivate SafeNest before uninstalling, open Android’s Device Administrator settings and remove that permission.",
+                    "আনইনস্টল করার আগে Android যদি SafeNest নিষ্ক্রিয় করতে বলে, Android-এর Device Administrator সেটিংস থেকে ওই অনুমতি তুলে নিন।"), fontSize = 12.sp)
+            }
         }
 
         SetupCard(t("3. Keep protection running", "৩. সুরক্ষা চালু রাখুন")) {
@@ -224,18 +225,15 @@ fun ProtectionSetupScreen(
             OutlinedButton(onClick = onVpnSettings) { Text(t("Open VPN settings", "VPN সেটিংস খুলুন")) }
         }
 
-        if (BuildConfig.MANAGED_CONTROLS) SetupCard(t("Managed-device enforcement", "পরিচালিত ডিভাইসের নিয়ন্ত্রণ")) {
+        if (BuildConfig.MANAGED_CONTROLS && isOwner) SetupCard(t("Managed-device enforcement", "পরিচালিত ডিভাইসের নিয়ন্ত্রণ")) {
             val status = managedPolicy
             Text(when {
                 status == null -> t("Checking Android policies…", "Android নীতি পরীক্ষা হচ্ছে…")
                 status.verified -> t("Android reports the required VPN controls are applied. Test the system Disconnect action to confirm behavior on this phone.", "Android অনুযায়ী প্রয়োজনীয় VPN নিয়ন্ত্রণ চালু। এই ফোনে সিস্টেমের Disconnect বোতাম দিয়ে আচরণ যাচাই করুন।")
-                !status.isDeviceOwner && status.adminActive -> t("Device Administrator is active, but this is still a personal installation. Android can offer Deactivate and uninstall or Disconnect. Enroll an eligible test device as Device Owner, then apply and verify managed controls.", "Device Administrator চালু, কিন্তু এটি এখনো ব্যক্তিগত ইনস্টলেশন। Android নিষ্ক্রিয় করে আনইনস্টল বা VPN বন্ধ করার সুযোগ দিতে পারে। উপযুক্ত পরীক্ষার ডিভাইস Device Owner হিসেবে নিবন্ধন করে নিয়ন্ত্রণ প্রয়োগ ও যাচাই করুন।")
-                !status.isDeviceOwner -> t("Personal mode: Android can disconnect or uninstall SafeNest. A payment or ordinary permission cannot grant Device Owner access.", "ব্যক্তিগত মোড: Android SafeNest বন্ধ বা আনইনস্টল করতে পারে। পেমেন্ট বা সাধারণ অনুমতি Device Owner অধিকার দেয় না।")
                 else -> t("Enrollment exists, but required controls are incomplete. Review and apply or repair managed controls.", "নিবন্ধন আছে, তবে প্রয়োজনীয় নিয়ন্ত্রণ অসম্পূর্ণ। পরিচালিত নিয়ন্ত্রণ পর্যালোচনা করে প্রয়োগ বা মেরামত করুন।")
             }, fontSize = 12.sp)
             if (status != null) {
                 StatusLine(t("Device Owner", "Device Owner"), if (status.isDeviceOwner) t("Enrolled", "নিবন্ধিত") else t("Not enrolled", "নিবন্ধিত নয়"))
-                if (!status.isDeviceOwner) StatusLine(t("Ordinary Device Administrator", "সাধারণ Device Administrator"), if (status.adminActive) t("Active, but removable", "চালু, তবে সরানো যায়") else t("Not active", "চালু নয়"))
                 StatusLine(t("SafeNest is managed Always-on VPN", "SafeNest পরিচালিত Always-on VPN"), if (status.alwaysOnSafeNest) t("Confirmed", "নিশ্চিত") else t("Not confirmed", "নিশ্চিত নয়"))
                 StatusLine(t("VPN setting changes restricted", "VPN সেটিংস পরিবর্তন সীমিত"), if (status.vpnConfigRestricted) t("Confirmed", "নিশ্চিত") else t("Not confirmed", "নিশ্চিত নয়"))
                 StatusLine(t("SafeNest uninstall restricted", "SafeNest আনইনস্টল সীমিত"), if (status.uninstallBlocked) t("Confirmed", "নিশ্চিত") else t("Not confirmed", "নিশ্চিত নয়"))
@@ -243,7 +241,6 @@ fun ProtectionSetupScreen(
                 status.error?.let { Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
             }
             Text(t("Android can display SafeNest in VPN settings because website filtering uses Android VpnService. Device Owner controls may restrict changes after enrollment. Paid activation reads server-issued access; billing checkout remains pending.", "ওয়েবসাইট ফিল্টার Android VpnService ব্যবহার করে, তাই VPN সেটিংসে SafeNest দেখা যেতে পারে। Device Owner নিবন্ধনের পর সেটিংস পরিবর্তন সীমিত হতে পারে। পেমেন্ট চালু করা এখনো বাকি।"), fontSize = 11.sp, color = SetupMuted)
-            OutlinedButton(onClick = { showEnrollment = true }) { Text(t("Device-owner setup guide", "Device Owner সেটআপ নির্দেশিকা")) }
             if (isOwner) OutlinedButton(onClick = onManaged) { Text(if (managedActive) t("Administrator support", "প্রশাসকের সহায়তা") else t("Apply managed controls", "পরিচালিত নিয়ন্ত্রণ প্রয়োগ")) }
             if (!removed && RemovalRules.canRemoveManagement(isOwner, ProtectionCommitment.isActive(context), managedActive)) {
                 Text(t("Your paid period has ended and Strong lock is released. You can remove SafeNest from this phone without a factory reset.",
@@ -251,7 +248,7 @@ fun ProtectionSetupScreen(
                 OutlinedButton(onClick = { confirmRemoval = true }) { Text(t("Remove SafeNest from this phone", "এই ফোন থেকে SafeNest সরান")) }
             }
         }
-        if (confirmRemoval) AlertDialog(
+        if (isOwner && confirmRemoval) AlertDialog(
             onDismissRequest = { confirmRemoval = false },
             title = { Text(t("Remove SafeNest?", "SafeNest সরাবেন?")) },
             text = { Text(t("SafeNest gives up its management rights, then Android's app page opens so you can tap Uninstall. To use Strong lock again later, the phone must be set up with the SafeNest QR again.",
@@ -291,7 +288,6 @@ fun ProtectionSetupScreen(
         TextButton(onClick = onBack) { Text(t("Back to protection", "সুরক্ষায় ফিরুন")) }
     }
 
-    if (showEnrollment) DeviceOwnerSetupDialog(language, onDismiss = { showEnrollment = false })
 
     if (showConsent) AlertDialog(
         onDismissRequest = { showConsent = false },

@@ -14,6 +14,8 @@ public final class AccessErrors {
     public static final String TOO_MANY = "too_many";
     public static final String OFFLINE = "offline";
     public static final String SERVER = "server";
+    public static final String NO_ACTIVE_ACCESS = "no_active_access";
+    public static final String TRIAL_UNAVAILABLE = "trial_unavailable";
     public static final String INVALID_PLAN = "invalid_plan";
     public static final String SIGN_IN_FAILED = "sign_in_failed";
 
@@ -35,7 +37,7 @@ public final class AccessErrors {
             case "invalid_plan":
                 return INVALID_PLAN;
             case "trial_unavailable":
-                return SERVER;
+                return TRIAL_UNAVAILABLE;
             // Google Play verification outcomes the screen explains individually.
             case "purchase_bound_to_other_account":
             case "purchase_not_found":

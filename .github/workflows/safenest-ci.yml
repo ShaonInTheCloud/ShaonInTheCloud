@@ -42,7 +42,7 @@ jobs:
           retention-days: 14
   android:
     runs-on: ubuntu-24.04 # Hold the validated runner until Ubuntu 26.04 is tested.
-    timeout-minutes: 30
+    timeout-minutes: 44
     defaults:
       run:
         working-directory: safenest
@@ -52,6 +52,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore Gradle dependencies
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          # Only this repository's default-branch runs may write a shared cache.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          dependency-graph: disabled
+          build-scan-publish: false
       - name: Check runner Android SDK tools
         id: runner-sdk
         run: |
@@ -135,10 +143,129 @@ jobs:
           nohup sh -c 'for i in 1 2 3 4 5; do adb shell screenrecord --bit-rate 2500000 --time-limit 180 /sdcard/Download/demo-$i.mp4 || break; done' > "$RUNNER_TEMP/demo-record.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/demo-record.pid"
           sleep 2
-      - name: Exercise consented Settings guard on emulator
-        timeout-minutes: 12
-        run: ./gradlew :app:connectedLabDebugAndroidTest --console=plain
+      - name: Verify the consumer launcher in English and Bangla
+        timeout-minutes: 5
         working-directory: safenest/android
+        run: |
+          echo "Starting ProtectionEntryTest against the preinstalled Play Debug app"
+          ./gradlew :app:connectedLabDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.ProtectionEntryTest
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          results = Path("app/build/outputs/androidTest-results/connected")
+          expected = "signedOutHomeOpensVerificationAndReturnsInBothLanguages"
+          matches = [case for result in results.rglob("TEST-*.xml")
+                     for case in ET.parse(result).getroot().iter("testcase")
+                     if case.attrib.get("classname") == "com.safenest.app.ProtectionEntryTest"
+                     and case.attrib.get("name") == expected]
+          if len(matches) != 1 or any(child.tag in ("skipped", "failure", "error") for child in matches[0]):
+              raise SystemExit("Expected one completed, passing bilingual launcher test")
+          print("ProtectionEntryTest completed without skips")
+          PY
+      - name: Preserve consumer launcher results before the Lab suite
+        if: always()
+        working-directory: safenest/android
+        run: |
+          mkdir -p app/build/guard-device-evidence/consumer-entry
+          if [ -d app/build/outputs/androidTest-results/connected ]; then
+            cp -R app/build/outputs/androidTest-results/connected/. app/build/guard-device-evidence/consumer-entry/
+          fi
+      - name: Verify the Direct APK on a clean emulator install
+        id: direct-entry
+        timeout-minutes: 6
+        working-directory: safenest/android
+        run: |
+          # This is the disposable CI emulator only. Play and Direct share a package name.
+          rm -rf app/build/outputs/androidTest-results/connected
+          adb uninstall com.safenest.app
+          adb install app/build/outputs/apk/direct/debug/app-direct-debug.apk
+          ./gradlew :app:connectedLabDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.DirectEntryTest
+          python3 - <<'PYTEST'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          results = Path("app/build/outputs/androidTest-results/connected")
+          matches = [case for result in results.rglob("TEST-*.xml")
+                     for case in ET.parse(result).getroot().iter("testcase")
+                     if case.attrib.get("classname") == "com.safenest.app.DirectEntryTest"
+                     and case.attrib.get("name") == "directSignedOutAccessAndUnmanagedSettingsAreHonest"]
+          if len(matches) != 1 or any(child.tag in ("skipped", "failure", "error") for child in matches[0]):
+              raise SystemExit("Expected one completed, passing Direct APK test")
+          print("DirectEntryTest completed without skips")
+          PYTEST
+      - name: Preserve Direct APK test results
+        if: always() && steps.direct-entry.outcome != 'skipped'
+        working-directory: safenest/android
+        run: |
+          mkdir -p app/build/guard-device-evidence/direct-entry
+          if [ -d app/build/outputs/androidTest-results/connected ]; then
+            cp -R app/build/outputs/androidTest-results/connected/. app/build/guard-device-evidence/direct-entry/
+          fi
+      - name: Verify the Direct paid lifecycle with offline fixtures
+        id: direct-paid-fixtures
+        timeout-minutes: 7
+        working-directory: safenest/android
+        run: |
+          # This emulator is disposable; never exercise paid fixtures on a personal device.
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 || test "$(adb shell getprop ro.boot.qemu | tr -d '\r')" = 1
+          adb uninstall com.safenest.app
+          ./gradlew :app:connectedDirectDebugAndroidTest --console=plain \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.DirectPaidLifecycleTest \
+            -Pandroid.testInstrumentationRunnerArguments.disposablePaidFixture=true
+          python3 - <<'PYPAID'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          results = Path("app/build/outputs/androidTest-results/connected")
+          expected = "verificationConsentRenewalExpiryAndRevocationStaySeparate"
+          matches = [case for result in results.rglob("TEST-*.xml")
+                     for case in ET.parse(result).getroot().iter("testcase")
+                     if case.attrib.get("classname") == "com.safenest.app.DirectPaidLifecycleTest"
+                     and case.attrib.get("name") == expected]
+          if len(matches) != 1 or any(child.tag in ("skipped", "failure", "error") for child in matches[0]):
+              raise SystemExit("Expected one completed, passing Direct paid lifecycle test")
+          print("DirectPaidLifecycleTest completed without skips")
+          PYPAID
+      - name: Preserve Direct paid fixture results before Lab
+        if: ${{ always() && steps['direct-paid-fixtures'].outcome != 'skipped' }}
+        working-directory: safenest/android
+        run: |
+          reports=app/build/outputs/androidTest-results/connected/debug/flavors/direct
+          if [ -d "$reports" ]; then
+            mkdir -p app/build/guard-device-evidence/direct-paid
+            cp -R "$reports"/. app/build/guard-device-evidence/direct-paid/
+          fi
+      - name: Restore Play Debug for the existing Lab checks
+        id: restore-play-after-direct
+        if: ${{ !cancelled() && steps.direct-entry.outcome == 'success' }}
+        working-directory: safenest/android
+        run: |
+          # The Direct instrumentation runner may already have removed its target APK.
+          # Check this disposable emulator before treating an uninstall error as a failure.
+          adb=(adb -s emulator-5554)
+          package=com.safenest.app
+          packages="$("${adb[@]}" shell pm list packages --user 0 "$package" | tr -d '\r')"
+          if grep -Fxq "package:$package" <<< "$packages"; then
+            if ! "${adb[@]}" uninstall "$package"; then
+              echo "Uninstall reported an error; checking the current package state."
+            fi
+          fi
+          packages="$("${adb[@]}" shell pm list packages --user 0 "$package" | tr -d '\r')"
+          if grep -Fxq "package:$package" <<< "$packages"; then
+            echo "::error::Direct Debug is still installed; refusing to run Lab with the wrong APK."
+            exit 1
+          fi
+          "${adb[@]}" install app/build/outputs/apk/play/debug/app-play-debug.apk
+          packages="$("${adb[@]}" shell pm list packages --user 0 "$package" | tr -d '\r')"
+          grep -Fxq "package:$package" <<< "$packages"
+      - name: Exercise the separate Lab guard on the disposable emulator
+        if: ${{ !cancelled() && steps['restore-play-after-direct'].outcome == 'success' }}
+        timeout-minutes: 16
+        working-directory: safenest/android
+        run: |
+          echo "Starting GuardDeviceFlowTest independently of the consumer launcher test"
+          ./gradlew :app:connectedLabDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class=com.safenest.app.GuardDeviceFlowTest
       - name: Capture emulator evidence
         if: always()
         timeout-minutes: 3
@@ -154,6 +281,7 @@ jobs:
               for i in 1 2 3 4 5; do timeout 30 adb pull "/sdcard/Download/demo-$i.mp4" android/app/build/guard-device-evidence/demo/ 2>/dev/null || true; done
               cat "$RUNNER_TEMP/demo-record.log" || true
             fi
+            timeout 10 adb exec-out screencap -p > android/app/build/guard-device-evidence/last-screen.png || true
             timeout 10 adb logcat -d -b crash > android/app/build/guard-device-evidence/crash-log.txt || true
             timeout 10 adb shell dumpsys accessibility > android/app/build/guard-device-evidence/accessibility-state.txt || true
           fi
