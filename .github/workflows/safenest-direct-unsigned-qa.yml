@@ -1,0 +1,40 @@
+name: SafeNest isolated unsigned Direct release QA
+'on':
+  push:
+    branches: [qa/direct-release-unsigned-20261219]
+    paths: ['.github/workflows/safenest-direct-unsigned-qa.yml']
+permissions:
+  contents: read
+jobs:
+  unsigned-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fd2d2a22d31867f7f25edf86c5ecafc63ce2edd5
+          persist-credentials: false
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build exact Direct Release variant without signing
+        working-directory: safenest/android
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "fd2d2a22d31867f7f25edf86c5ecafc63ce2edd5"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$sdk/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          bash ./gradlew :app:testDirectReleaseUnitTest :app:lintDirectRelease :app:assembleDirectRelease --console=plain
+          apk=app/build/outputs/apk/direct/release/app-direct-release-unsigned.apk
+          test -s "$apk"
+          test "$("$sdk/apkanalyzer" manifest application-id "$apk")" = com.safenest.app
+          test "$("$sdk/apkanalyzer" manifest version-name "$apk")" = 0.5.20
+          test "$("$sdk/apkanalyzer" manifest version-code "$apk")" = 49
+          test "$("$sdk/apkanalyzer" manifest debuggable "$apk")" = false
+          if "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"; then
+            echo "QA output was unexpectedly signed"
+            exit 1
+          fi
+          sha256sum "$apk"
+          echo "PASS: exact-source unsigned Direct Release; no output uploaded or published."
